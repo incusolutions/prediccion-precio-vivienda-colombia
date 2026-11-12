@@ -1,24 +1,144 @@
 # Precio de vivienda en Colombia
 
-Estimación del precio de venta de apartamentos, casas, oficinas y locales en Colombia a partir de su área, ubicación,
-número de baños y tipo de inmueble, con un rango que indica qué tan segura es la estimación.
+**¿Cuánto vale un inmueble?** Con el área, la ubicación, el número de baños y el tipo (apartamento, casa, oficina o
+local), este proyecto estima el precio de venta en cualquier ciudad de Colombia y dice **qué tan segura es la
+estimación**, con un rango que contiene el precio real 9 de cada 10 veces.
 
-> En construcción. Este README se completará con los resultados, la API y la aplicación web.
+Entrenado con 128.634 ventas reales publicadas en Properati.
+
+## Resultado: ¿le gana a lo que haría cualquiera?
+
+Antes de entrenar un modelo hay que medir la alternativa simple. En las mismas 32.159 ventas de prueba, que el modelo
+nunca vio:
+
+| Cómo se estima el precio | Error mediano | Aciertos dentro del 20 % | Error medio |
+|---|---:|---:|---:|
+| Siempre el precio promedio | 72,0 % | 13,6 % | 370 millones |
+| Precio por m² típico de la ciudad y el tipo × m² | 23,6 % | 43,2 % | 184 millones |
+| Precio por m² típico de la zona (~1 km) y el tipo × m² | 19,1 % | 52,0 % | 158 millones |
+| **Este modelo** | **14,9 %** | **61,1 %** | **127 millones** |
+
+La regla por zona ya es buena; el modelo baja el error mediano **casi una cuarta parte**, porque combina la ubicación
+exacta, el área, los baños y el tipo, y aprende cómo se combinan en vez de aplicar un solo precio por m².
+
+## Un ejemplo
+
+| Inmueble | Estimado | Rango (90 %) |
+|---|---:|---:|
+| Apartamento de 80 m² y 2 baños, norte de Bogotá | 601 millones | 353 a 1.006 millones |
+| El mismo apartamento, sur de Bogotá | 266 millones | 163 a 413 millones |
+| Casa de 200 m² y 3 baños, El Poblado (Medellín) | 637 millones | 374 a 1.067 millones |
+
+Precios de oferta de 2019–2020.
+
+## Cómo funciona
+
+### 1. Datos y limpieza
+
+Anuncios de [Properati Data](https://www.properati.com.co) publicados en Kaggle. Cada filtro se decidió mirando los datos
+([notebook de exploración](notebooks/exploracion.ipynb)) y se aplica con [`limpieza.py`](src/precio_vivienda/limpieza.py):
+
+| Paso | Ventas que quedan |
+|---|---:|
+| Anuncios originales | 970.068 |
+| Ventas en pesos, con precio, m², ciudad y tipo útil (apartamento, casa, oficina, local) | 187.580 |
+| Área entre 15 y 1.000 m² y precio entre 20 y 10.000 millones | 181.032 |
+| Sin anuncios repetidos (mismas coordenadas, precio y área) | 155.415 |
+| Con coordenadas | **128.634** |
+
+Algunas decisiones: el tipo «Otro» se descartó porque una muestra mostró que era un cajón mal clasificado; lotes y fincas
+se miden por terreno y no encajan; las «casas» de más de 1.000 m² casi siempre informaban el área del lote.
+
+### 2. Entradas
+
+El modelo pide **6 datos**: tipo de inmueble, ciudad, latitud y longitud, área y baños. Se probó con barrio y número de
+habitaciones: faltaban en hasta el 61 % de los anuncios y casi no aportaban, así que la app es más simple sin ellos.
+
+### 3. Modelo
+
+Un **bosque aleatorio** (50 árboles) dentro de un `Pipeline` de scikit-learn: variables derivadas (coordenadas rotadas,
+m² por baño), imputación, escalado y codificación de la ciudad, todo aprendido solo con los datos de entrenamiento.
+Aprende el **logaritmo del precio**: los precios van de 20 millones a 10.000 millones, y así el modelo minimiza errores en
+porcentaje y no descuida los inmuebles baratos.
+
+### 4. Rango de predicción
+
+A partir de cuánto se equivocó el modelo en validación cruzada (sin tocar la prueba) se calcula, para cada rango de
+precio, entre qué proporción del estimado suele caer el precio real. En la prueba, el rango contiene el precio real el
+**90,3 %** de las veces, y se cumple en todos los rangos de precio (de 89,8 % a 91,3 %).
+
+## Precisión por rango de precio
+
+| Precio real | menos de 150 M | 150–250 M | 250–400 M | 400–700 M | 700–1.500 M | más de 1.500 M |
+|---|---:|---:|---:|---:|---:|---:|
+| Error mediano | 16,8 % | 13,1 % | 13,1 % | 14,7 % | 16,9 % | 24,3 % |
+
+## Decisiones y experimentos
+
+Todo lo que se probó, con sus números, está en [`experimentos/RESULTADOS.md`](experimentos/RESULTADOS.md). En resumen:
+
+- **El logaritmo del precio** ayuda poco en general, pero mejora a los inmuebles baratos, que son la mayoría.
+- **El bosque aleatorio le ganó al boosting**, incluso afinado; las variables derivadas mejoraron un 2 %.
+- **La mejora del afinado es real**: se repitió en 5 repartos distintos y mejoró en los 5.
+- **Quitar los inmuebles caros no ayuda** a los demás, así que no se quitó nada.
+- **Un modelo publicable**: el más preciso pesaba 1,2 GB; el elegido pesa **39 MB** y pierde 0,35 puntos de error.
+
+## Límites
+
+- Son **precios de oferta** de 2019 y 2020: lo que pedía el vendedor, no el precio de cierre ni el de hoy.
+- El modelo no sabe el estrato, el estado, el piso ni los acabados: ahí está la mayor parte del error que queda.
+- Los inmuebles de **más de 1.500 millones** se estiman peor (24 % de error mediano): son pocos y muy distintos entre sí.
+- Una sola fuente de datos: no se ha comparado con otras.
+
+## Próximamente
+
+- API con FastAPI que recibe las 6 entradas y devuelve el estimado y su rango.
+- Imagen de Docker.
+- Página web con mapa.
 
 ## Cómo correrlo
+
+Requiere Python 3.13.
 
 ```bash
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-.venv/bin/python scripts/bajar_datos.py    # necesita el token de Kaggle (ver datos/README.md)
-.venv/bin/python scripts/limpiar.py        # 970.068 anuncios → 128.634 ventas útiles
-
-.venv/bin/python -m pytest                 # pruebas
+.venv/bin/python scripts/bajar_datos.py    # ~540 MB de Kaggle; necesita un token (ver datos/README.md)
+.venv/bin/python scripts/limpiar.py        # 970.068 anuncios → 128.634 ventas
+.venv/bin/python scripts/entrenar.py       # entrena, mide y guarda modelos/precio_vivienda/ (~1 minuto)
+.venv/bin/python -m pytest                 # 26 pruebas
 ```
 
-## Datos
+Para estimar desde Python:
 
-Anuncios de [Properati Data](https://www.properati.com.co) publicados en Kaggle
-([Property Listings for 5 South American Countries](https://www.kaggle.com/datasets/rmjacobsen/property-listings-for-5-south-american-countries)).
-Gracias a Properati por publicar sus datos para uso libre. Son precios de **oferta** de 2019 y 2020.
+```python
+from precio_vivienda.prediccion import Estimador
+
+Estimador().estimar({"property_type": "Apartamento", "l3": "Bogotá D.C", "lat": 4.676, "lon": -74.048,
+                     "surface_total": 80, "bathrooms": 2})
+# [{'estimado': 601140037.9, 'bajo': 352748974.3, 'alto': 1006308423.5}]   (en pesos)
+```
+
+## Estructura
+
+```
+src/precio_vivienda/
+  config.py        decisiones del proyecto (filtros, entradas, modelo)
+  limpieza.py      de los anuncios originales a las ventas útiles
+  variables.py     variables derivadas (no usan el precio)
+  modelo.py        el pipeline completo
+  evaluacion.py    reparto, métricas, reglas simples y rango de predicción
+  prediccion.py    estimador con validación de la entrada
+scripts/           bajar datos, limpiar y entrenar
+experimentos/      resultados de todo lo probado y comparación de modelos
+notebooks/         exploración de los datos
+tests/             pruebas con datos inventados (fuga de datos, filtros, rango, entradas inválidas)
+```
+
+## Datos y créditos
+
+Datos de **[Properati Data](https://www.properati.com.co)**, publicados en Kaggle como
+[Property Listings for 5 South American Countries](https://www.kaggle.com/datasets/rmjacobsen/property-listings-for-5-south-american-countries).
+Gracias a Properati por publicar sus datos para uso libre. Los datos no se incluyen en este repositorio: se bajan con
+`scripts/bajar_datos.py`.
