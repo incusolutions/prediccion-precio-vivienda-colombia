@@ -1,28 +1,47 @@
 /* Tema compartido por la página del proyecto y la app: plano de arquitectura y de catastro. Una sola familia (Archivo)
    expandida para precios y títulos (rótulo de plano), normal para leer. Un único acento: el amarillo del estimado. */
 :root {
-  color-scheme: light;
-  --papel: #eef0ec;
-  --papel-alto: #f7f8f5;
-  --tinta: #1f2a33;
-  --tinta-suave: #55626c;
-  --cota: #2f5d8c;
-  --cota-tenue: #2f5d8c22;
-  --linea: #c9cfc8;
+  color-scheme: dark;
+  --papel: #050810;
+  --papel-alto: #0d1830;
+  --tinta: #e9eef6;
+  --tinta-suave: #9fb0c8;
+  --cota: #6aa6e6;
+  --cota-tenue: #6aa6e630;
+  --linea: #25375a;
   --amarillo: #f2b705;
-  --verde: #3e6b48;
-  --error: #b3261e;
+  --verde: #6fcf8a;
+  --error: #ff8a80;
   --ancho-panel: 460px;
+  --alto-nav: 64px;
+  --margen-lado: clamp(24px, 4vw, 64px);   /* el margen de los lados: lo usan la barra y el contenido, para que midan igual */
+  --nav-desplazo: 50px;   /* cuánto baja la barra desde el borde superior */
 }
+
+/* Al pasar de la página de inicio a la app (o al revés) las páginas se disuelven una en la otra: transición de vista entre documentos.
+   La barra de arriba tiene su propio nombre, así que no se mueve ni parpadea. Si el navegador no lo soporta, el cambio es directo. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .8s; animation-timing-function: ease; }
+  ::view-transition-old(nav), ::view-transition-new(nav) { animation-duration: .8s; }
+}
+
+/* los colores del degradado del fondo, registrados para poder animarlos; la página de inicio los cambia en cada diapositiva */
+@property --c1 { syntax: "<color>"; inherits: true; initial-value: #02040a; }
+@property --c2 { syntax: "<color>"; inherits: true; initial-value: #060d1f; }
+@property --c3 { syntax: "<color>"; inherits: true; initial-value: #0b2250; }
+@property --ang { syntax: "<angle>"; inherits: true; initial-value: 165deg; }
+@media (prefers-reduced-motion: reduce) { body { transition: none; } }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; background: var(--papel); color: var(--tinta);
+  margin: 0; background: var(--papel) linear-gradient(var(--ang), var(--c1) 0%, var(--c2) 45%, var(--c3) 100%) fixed; color: var(--tinta);
+  transition: --c1 1.4s ease, --c2 1.4s ease, --c3 1.4s ease, --ang 1.4s ease;
   font-family: "Archivo", system-ui, sans-serif; font-size: 16px; line-height: 1.55; font-stretch: 100%;
 }
 h1, h2, h3 { font-stretch: 125%; line-height: 1.1; margin: 0; }
-h1 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 750; letter-spacing: -0.01em; }
+h1 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 300; font-stretch: 125%; letter-spacing: -0.015em; }
 h2 { font-size: 19px; font-weight: 700; }
 h3 { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
 p { margin: 0; }
@@ -33,6 +52,7 @@ a { color: var(--cota); text-underline-offset: 3px; }
 .comparacion { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
 .metodo { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 4px 20px; align-items: center; }
 .metodo .nombre { font-size: 15px; }
+.metodo svg text { fill: var(--tinta); }
 .metodo svg { width: 100%; max-width: 560px; height: auto; overflow: visible; }
 .metodo.modelo .nombre { font-weight: 700; }
 .columnas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; margin-top: 18px; }
@@ -57,3 +77,24 @@ a { color: var(--cota); text-underline-offset: 3px; }
 @media (max-width: 700px) {
   .metodo, .columnas { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- barra superior: transparente, con la marca a la izquierda y las píldoras al centro ---------- */
+.nav { view-transition-name: nav; position: fixed; inset: var(--nav-desplazo) 0 auto 0; z-index: 1000; height: var(--alto-nav); padding: 0 var(--margen-lado);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background: transparent;
+  }
+.nav-marca { justify-self: start; font-stretch: 125%; font-weight: 750; font-size: 18px; letter-spacing: -0.01em;
+  color: var(--tinta); text-decoration: none; }
+.nav-pildoras { display: flex; gap: 4px; padding: 4px; border-radius: 999px; border: 1px solid var(--linea);
+  background: color-mix(in srgb, var(--papel-alto) 72%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.nav-pildoras a { padding: 6px 20px; border-radius: 999px; font-size: 15px; font-weight: 600; font-stretch: 110%;
+  color: var(--tinta); text-decoration: none; transition: background .15s, color .15s; }
+.nav-pildoras a:hover { background: var(--cota-tenue); }
+.nav-pildoras a[aria-current="page"] { background: var(--tinta); color: var(--papel-alto); }
+.nav-accion { justify-self: end; display: inline-flex; align-items: center; gap: 10px; padding: 9px 18px 9px 22px; border-radius: 999px;
+  border: 1.5px solid var(--tinta); background: transparent; color: var(--tinta); font-size: 15px; font-weight: 400; font-stretch: 105%;
+  text-decoration: none; transition: background .15s, color .15s; }
+.nav-accion:hover { background: var(--tinta); color: var(--papel); }
+/* en el celular: sin el botón (la píldora «App» ya lleva a la app) y la barra arriba del todo */
+@media (max-width: 700px) { .nav-accion { display: none; } :root { --nav-desplazo: 0px; } }
+@media (max-width: 860px) { :root { --margen-lado: 16px; } }
+@media (max-width: 480px) { .nav-marca { font-size: 15px; } .nav-pildoras a { padding: 6px 12px; font-size: 14px; } }

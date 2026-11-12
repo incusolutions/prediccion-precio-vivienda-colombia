@@ -1,10 +1,13 @@
 /* La app (mapa, formulario y resultado). Los colores, la letra y las cotas están en ../comun.css. */
+/* Degradado de la app (colores elegidos por el usuario probando en el navegador): aguamarina, índigo y granate. */
+:root { --c1: rgb(133 255 245); --c2: rgb(29 38 116); --c3: rgb(87 33 33); --ang: 156deg; }
+
 /* ---------- distribución: el mapa manda ---------- */
 .app { display: grid; grid-template-columns: minmax(0, 1fr) var(--ancho-panel); min-height: 100vh; }
-.mapa { position: sticky; top: 0; height: 100vh; border-right: 1px solid var(--linea); background: #dfe3dc; }
-.panel { padding: 36px 32px 48px; display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.mapa { position: sticky; top: 0; height: 100vh; border-right: 1px solid var(--linea); background: #050810; }
+.panel { padding: calc(var(--alto-nav) + 20px) 32px 48px; display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 .intro { color: var(--tinta-suave); max-width: 62ch; margin-top: 12px; }
-.volver { font-size: 14px; margin-bottom: 14px; }
+
 
 /* ---------- formulario ---------- */
 .formulario { display: flex; flex-direction: column; gap: 18px; }
@@ -36,7 +39,7 @@ select, input[type="number"] {
   align-self: flex-start; font: inherit; font-weight: 700; font-stretch: 112%; padding: 11px 22px; border: 0; border-radius: 3px;
   background: var(--tinta); color: var(--papel-alto); cursor: pointer;
 }
-.boton:hover { background: #2c3b47; }
+.boton:hover { background: color-mix(in srgb, var(--tinta) 78%, white); }
 .boton[disabled] { opacity: .6; cursor: progress; }
 .resultado.sin-precio > :not(.precio) { display: none; }       /* sin ventas cerca: solo el 0 */
 .boton.bloqueado[disabled] { opacity: .35; cursor: not-allowed; }
@@ -72,7 +75,7 @@ input[type="range"] { width: 100%; accent-color: var(--tinta); }
 
 /* ---------- mapa ---------- */
 .leaflet-container { font-family: "Archivo", sans-serif; }
-.leaflet-tile-pane { filter: grayscale(1) contrast(.88) brightness(1.06); }   /* el mapa en tinta de plano */
+.leaflet-tile-pane { filter: grayscale(1) invert(1) contrast(.9) brightness(.8); }   /* el mapa en tonos oscuros, como el resto */
 .marca-inmueble { width: 22px; height: 22px; }
 .marca-inmueble div {
   width: 16px; height: 16px; margin: 3px; transform: rotate(45deg); background: var(--amarillo);

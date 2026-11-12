@@ -11,8 +11,16 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="../comun.css">
 <link rel="stylesheet" href="estilos.css">
+<script src="../fondo.js"></script>
 </head>
 <body>
+<header class="nav" id="nav">
+  <a class="nav-marca" href="../">emilio dev</a>
+  <nav class="nav-pildoras" aria-label="Principal">
+    <a href="../">Home</a>
+    <a href="./" aria-current="page">App</a>
+  </nav>
+</header>
 
 <div class="app">
   <div class="mapa" id="mapa" role="application" aria-label="Mapa: haga clic para marcar la ubicación del inmueble"></div>
@@ -20,7 +28,6 @@
   <main class="panel">
     <header class="encabezado">
       <h1>¿Cuánto vale un inmueble en Colombia?</h1>
-      <p class="volver"><a href="../">Sobre el proyecto: cómo se hizo y qué tan confiable es</a></p>
       <p class="intro">Marque el lugar en el mapa, diga cómo es y obtenga un precio con su margen de error y la explicación de cómo se calculó. Hecho con 128.634 ventas publicadas en Properati en 2019 y 2020.</p>
     </header>
 

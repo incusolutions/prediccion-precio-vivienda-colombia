@@ -10,102 +10,127 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="comun.css">
 <link rel="stylesheet" href="proyecto.css">
+<script src="fondo.js"></script>
+<script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
-<main class="hoja">
+<header class="nav" id="nav">
+  <a class="nav-marca" href="./">emilio dev</a>
+  <nav class="nav-pildoras" aria-label="Principal">
+    <a href="./" aria-current="page">Home</a>
+    <a href="app/">App</a>
+  </nav>
+  <a class="nav-accion" href="app/">Probar la app <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 9.5 9.5 2.5M4 2.5h5.5V8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+</header>
+<main class="hoja escenario">
 
-  <header class="portada">
+  <header class="pantalla diapositiva portada" data-estado="activa">
     <div class="portada-texto">
       <h1>¿Cuánto vale un inmueble en Colombia?</h1>
       <p class="bajada">Un modelo de machine learning que estima el precio de apartamentos, casas, oficinas y locales a partir de su ubicación, área, baños y tipo. Dice qué tan seguro está y explica cómo llegó al precio.</p>
       <div class="acciones">
-        <a class="boton-grande" href="app/">Probar la app</a>
-        <a href="api/docs">Documentación de la API</a>
         <a id="repo" href="#" hidden>Código en GitHub</a>
       </div>
     </div>
 
-    <dl class="cajetin" aria-label="Ficha del proyecto">
-      <div class="celda ancha"><dt>Proyecto</dt><dd class="titulo-plano">Precio de vivienda en Colombia</dd></div>
-      <div class="celda"><dt>Datos</dt><dd id="c-datos">…</dd></div>
-      <div class="celda der"><dt>Publicados</dt><dd id="c-periodo">…</dd></div>
-      <div class="celda"><dt>Error mediano en la prueba</dt><dd id="c-error">…</dd></div>
-      <div class="celda der"><dt>El rango acierta</dt><dd id="c-rango">…</dd></div>
-      <div class="celda ancha"><dt>Modelo</dt><dd id="c-modelo">…</dd></div>
-      <div class="celda"><dt>Precios llevados a</dt><dd id="c-hoy">…</dd></div>
-      <div class="celda der"><dt>Hecho con</dt><dd>Python, scikit-learn, FastAPI</dd></div>
-    </dl>
+    <div class="pantalla-datos datos-ficha" role="list" aria-label="Ficha del proyecto">
+      <div class="dato clave" role="listitem"><span class="etiqueta-dato">Error mediano en la prueba</span><b class="valor" id="c-error">…</b></div>
+      <div class="dato clave" role="listitem"><span class="etiqueta-dato">El rango acierta</span><b class="valor" id="c-rango">…</b></div>
+      <div class="dato" role="listitem"><span class="etiqueta-dato">Datos</span><b class="valor" id="c-datos">…</b></div>
+      <div class="dato" role="listitem"><span class="etiqueta-dato">Publicados</span><b class="valor" id="c-periodo">…</b></div>
+      <div class="dato ancho" role="listitem"><span class="etiqueta-dato">Modelo</span><b class="valor" id="c-modelo">…</b></div>
+      <div class="dato" role="listitem"><span class="etiqueta-dato">Precios llevados a</span><b class="valor" id="c-hoy">…</b></div>
+      <div class="dato" role="listitem"><span class="etiqueta-dato">Hecho con</span><b class="valor">Python, scikit-learn, FastAPI</b></div>
+    </div>
   </header>
 
-  <section class="bloque">
-    <h2>El resultado</h2>
-    <p class="texto">Antes de entrenar un modelo hay que medir lo que haría cualquiera con una hoja de cálculo. Estas son cuatro formas de estimar el precio, probadas en las mismas <span id="t-prueba">…</span> ventas que el modelo nunca vio. Más corta la línea, mejor.</p>
-    <div class="comparacion" id="comparacion"></div>
-    <p class="nota">Error mediano: la mitad de las estimaciones se equivoca menos que eso.</p>
+  <section class="pantalla diapositiva resultado" id="resultado" data-estado="despues">
+    <div class="pantalla-texto">
+      <h2>El<br>resultado</h2>
+      <p class="bajada">Contra la mejor regla simple, el modelo baja el error mediano de <span id="r-regla">…</span> a <span id="r-modelo">…</span>. La prueba se hizo con <span id="t-prueba">…</span> ventas que el modelo nunca vio.</p>
+    </div>
+    <div class="pantalla-datos">
+      <div class="comparacion" id="comparacion"></div>
+      <p class="nota">Error mediano: la mitad de las estimaciones se equivoca menos que eso.</p>
+    </div>
+  </section>
+  <section class="pantalla diapositiva" id="como-se-hizo" data-estado="despues">
+    <div class="pantalla-texto">
+      <h2>Cómo<br>se hizo</h2>
+      <p class="bajada" id="t-como">Del anuncio crudo al modelo: se limpian los datos y se aparta una parte para probar.</p>
+    </div>
+    <div class="pantalla-datos">
+      <div class="embudo" id="pasos"></div>
+    </div>
   </section>
 
-  <section class="bloque">
-    <h2>Cómo se hizo</h2>
-    <ol class="pasos" id="pasos"></ol>
+  <section class="pantalla diapositiva" id="que-pesa" data-estado="despues">
+    <div class="pantalla-texto">
+      <h2>Qué pesa más en el precio</h2>
+      <p class="bajada">Se desordena un dato a la vez en las ventas de prueba y se mide cuánto empeora el modelo: si el error se dispara, ese dato pesa mucho. Explica cómo piensa el modelo en general, no una casa en particular.</p>
+    </div>
+    <div class="pantalla-datos">
+      <div class="pesos" id="importancia"></div>
+    </div>
   </section>
 
-  <section class="bloque">
-    <h2>Qué pesa más en el precio</h2>
-    <p class="texto">Se desordena un dato a la vez en las ventas de prueba y se mide cuánto empeora el modelo: si el error se dispara, ese dato pesa mucho. Explica cómo piensa el modelo en general, no una casa en particular.</p>
-    <div class="comparacion" id="importancia"></div>
-  </section>
-
-  <section class="bloque">
-    <h2>Lo que encontré probándola</h2>
-    <p class="texto">Tres casos reales de Bucaramanga, probando la app con apartamentos y casas que conozco. Cada uno cambió algo del proyecto.</p>
-
-    <article class="caso">
-      <h3>Una casa valía un tercio menos que un apartamento igual</h3>
-      <dl class="caso-pasos">
-        <div><dt>Lo que pasó</dt><dd>En Cabecera, una casa de 80 m² salía 32 % más barata que un apartamento del mismo tamaño. Las ventas de la zona sugerían entre 10 y 20 %.</dd></div>
-        <div><dt>Lo que se midió</dt><dd>Cerca había menos de 20 casas de ese tamaño, y el modelo completaba con casas pequeñas de otras ciudades. Darle el precio por m² de la zona arreglaba este caso, pero empeoraba el error en general: de 15,25 % a 16,18 %.</dd></div>
-        <div><dt>Lo que se decidió</dt><dd>No adoptar ese cambio. La app avisa cuando hay pocas ventas parecidas cerca, muestra lo que hay en la zona y propone el área típica de cada tipo de inmueble.</dd></div>
-      </dl>
-    </article>
-
-    <article class="caso">
-      <h3>Un baño más bajaba el precio</h3>
+  <section class="pantalla diapositiva caso-slide" id="caso-2" data-estado="despues">
+    <div class="pantalla-texto">
+      <h2>Un baño más bajaba el precio</h2>
+      <p class="bajada">Caso 1 de 2, probando la app con inmuebles de Bucaramanga que conozco. Cada caso cambió algo del proyecto.</p>
+    </div>
+    <div class="pantalla-datos">
       <dl class="caso-pasos">
         <div><dt>Lo que pasó</dt><dd>En El Prado, un apartamento de 94 m² valía menos con 3 baños que con 2. Las ventas de la zona dicen lo contrario.</dd></div>
         <div><dt>Lo que se midió</dt><dd>En 9 de cada 100 inmuebles, agregar un baño bajaba el precio más de 5 %; agregar 10 m², en casi 12 de cada 100. El bosque aleatorio copiaba a unos pocos vecinos baratos.</dd></div>
         <div><dt>Lo que se decidió</dt><dd>Promediar el bosque con un boosting que obedece la regla «más área y más baños nunca bajan el precio». Las incoherencias bajaron a entre 1 y 4 de cada 1.000, a cambio de unos 0,7 puntos de error.</dd></div>
       </dl>
-    </article>
+    </div>
+  </section>
 
-    <article class="caso">
-      <h3>Tres baños en 53 m² duplicaban el precio</h3>
+  <section class="pantalla diapositiva caso-slide" id="caso-3" data-estado="despues">
+    <div class="pantalla-texto">
+      <h2>Tres baños en 53 m² duplicaban el precio</h2>
+      <p class="bajada">Caso 2 de 2, probando la app con inmuebles de Bucaramanga que conozco. Cada caso cambió algo del proyecto.</p>
+    </div>
+    <div class="pantalla-datos">
       <dl class="caso-pasos">
         <div><dt>Lo que pasó</dt><dd>En Nueva Foresta, un apartamento de 53 m² pasaba de 218 a 421 millones al ponerle un tercer baño.</dd></div>
         <div><dt>Lo que se midió</dt><dd>En los datos casi no hay apartamentos así: 77 en todo el país y uno en Bucaramanga, algunos con errores evidentes. El modelo no tenía de dónde aprender y adivinaba.</dd></div>
         <div><dt>Lo que se decidió</dt><dd>La app no deja elegir más baños de los que son comunes para el área, y la API avisa cuando una combinación casi no existe en los datos.</dd></div>
       </dl>
-    </article>
+    </div>
   </section>
 
-  <section class="bloque columnas">
-    <div>
+  <section class="pantalla diapositiva" id="precision" data-estado="despues">
+    <div class="pantalla-texto">
       <h2>Precisión según el precio</h2>
+      <p class="bajada">El modelo no se equivoca igual en todos los precios: acierta mejor en el rango medio y peor en los extremos.</p>
+    </div>
+    <div class="pantalla-datos">
       <table class="tabla" id="por-rango"><thead><tr><th>Precio real</th><th>Error mediano</th></tr></thead><tbody></tbody></table>
     </div>
-    <div>
+  </section>
+
+  <section class="pantalla diapositiva" id="no-sabe" data-estado="despues">
+    <div class="pantalla-texto">
       <h2>Lo que el modelo no sabe</h2>
+      <p class="bajada" id="t-hoy"></p>
+    </div>
+    <div class="pantalla-datos">
       <ul class="limites" id="limites"></ul>
-      <p class="texto" id="t-hoy"></p>
     </div>
   </section>
 
-  <section class="bloque cierre">
-    <a class="boton-grande" href="app/">Probar la app</a>
+  <section class="pantalla diapositiva" id="probar" data-estado="despues">
+    <div class="pantalla-texto">
+      <h2>Pruébela con su inmueble</h2>
+      <p class="bajada">Datos de <a href="https://www.properati.com.co">Properati Data</a>, publicados en Kaggle, e índice de precios de la vivienda usada del <a href="https://www.banrep.gov.co">Banco de la República</a>.</p>
+    </div>
+    <div class="pantalla-datos">
+      <a class="accion-final" href="app/">Probar la app <svg viewBox="0 0 12 12" width="22" height="22" aria-hidden="true"><path d="M2.5 9.5 9.5 2.5M4 2.5h5.5V8" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    </div>
   </section>
-
-  <footer class="pie">
-    <p>Datos de <a href="https://www.properati.com.co">Properati Data</a>, publicados en Kaggle, e índice de precios de la vivienda usada del <a href="https://www.banrep.gov.co">Banco de la República</a>. <a href="api/docs">Documentación de la API</a>.</p>
-  </footer>
 </main>
 <script src="proyecto.js"></script>
 </body>
