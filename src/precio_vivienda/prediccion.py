@@ -44,6 +44,10 @@ class Estimador:
         self.ficha = json.loads((carpeta / "ficha.json").read_text(encoding="utf-8"))
         zonas = carpeta / "zonas.json"
         self.zonas = PrecioPorZona.cargar(zonas) if zonas.exists() else None
+        ajuste = carpeta / "ajuste.json"
+        self.ajuste = json.loads(ajuste.read_text(encoding="utf-8")) if ajuste.exists() else None
+        vecindario = carpeta / "vecindario.npz"
+        self.vecinos = dict(np.load(vecindario)) if vecindario.exists() else None
 
     def estimar(self, viviendas):
         """viviendas: un diccionario o una lista. Devuelve una lista de {estimado, bajo, alto} en pesos."""
@@ -73,3 +77,28 @@ class Estimador:
         areas = np.unique(np.round(np.r_[np.geomspace(max(C.M2_MIN, area / 3), min(C.M2_MAX, area * 3), puntos), area]))
         r = self.estimar([{**vivienda, "surface_total": float(a)} for a in areas])
         return [{"area_m2": float(a), **x} for a, x in zip(areas, r)]
+
+    def vecindario(self, lat, lon, tipo, area=None, radio_km=1.5):
+        """Lo que hay en la zona: ventas de entrenamiento de ese tipo a menos de `radio_km`, su área y precio por m² típicos,
+        cuántas tienen un área parecida (±30 %) a `area`, y un resumen de los otros tipos. Sirve para mostrar en qué se
+        apoya la estimación y avisar cuando son pocas."""
+        if self.vecinos is None or tipo not in C.TIPOS:
+            return None
+        v = self.vecinos
+        km = np.hypot(v["lat"] - lat, (v["lon"] - lon) * np.cos(np.radians(lat))) * 111
+        cerca = km < radio_km
+
+        def resumen(i):
+            m = cerca & (v["tipo"] == i)
+            hay = int(m.sum()) >= 5
+            return m, {"tipo": C.TIPOS[i], "ventas": int(m.sum()),
+                       "area_tipica": float(np.median(v["area"][m])) if hay else None,
+                       "precio_m2_tipico": float(np.median(v["ppm"][m])) if hay and "ppm" in v else None}
+
+        propio, r = resumen(C.TIPOS.index(tipo))
+        areas = v["area"][propio]
+        parecidas = int(((areas >= area * 0.7) & (areas <= area * 1.3)).sum()) if area else None
+        return {"radio_km": radio_km, "ventas_tipo": r["ventas"], "parecidas": parecidas,
+                "area_parecida": [round(area * 0.7), round(area * 1.3)] if area else None,
+                "area_tipica": r["area_tipica"], "precio_m2_tipico": r["precio_m2_tipico"],
+                "otros": [resumen(i)[1] for i in range(len(C.TIPOS)) if C.TIPOS[i] != tipo]}

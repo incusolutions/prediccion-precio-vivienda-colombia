@@ -1,5 +1,5 @@
 """Entrena el modelo, lo mide y lo guarda en modelos/precio_vivienda/ (modelo.joblib, rango.json, ficha.json, ciudades.json,
-zonas.json).
+zonas.json, vecindario.npz, ajuste.json).
 
 Pasos:
   1. aparta la prueba (25 %) al inicio;
@@ -23,6 +23,7 @@ from sklearn.model_selection import cross_val_predict
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from precio_vivienda import config as C                                                   # noqa: E402
+from precio_vivienda.ajuste import calcular as calcular_ajuste                             # noqa: E402
 from precio_vivienda.evaluacion import (aplicar_rango, metricas, pliegues, por_rango, promedio_por_ciudad,  # noqa: E402
                                         promedio_por_zona, rango_desde_validacion, separar)
 from precio_vivienda.modelo import ENTRADAS, construir                                    # noqa: E402
@@ -75,6 +76,16 @@ if __name__ == "__main__":
                 for c, f in conteo.iterrows()]
     (C.MODELO / "ciudades.json").write_text(json.dumps(ciudades, indent=2, ensure_ascii=False), encoding="utf-8")
     PrecioPorZona.desde_ventas(X_ent, y_ent).guardar(C.MODELO / "zonas.json")      # para explicar cada estimación
+    ajuste = calcular_ajuste(df.loc[X_ent.index, "start_date"])                      # a precios de hoy (IPVU del BanRep)
+    (C.MODELO / "ajuste.json").write_text(json.dumps(ajuste, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"Ajuste a {ajuste['fecha_indice_texto']}: ×{ajuste['factor']} ({ajuste['variacion_pct']:+.1f} %; "
+          f"descontando la inflación {ajuste['variacion_real_pct']:+.1f} %) para anuncios de {ajuste['periodo_datos']}")
+    # dónde hay ventas de cada tipo, de qué tamaño y a qué precio por m² (solo entrenamiento): para mostrar «lo que hay
+    # en la zona», avisar si hay pocas parecidas cerca y proponer el área típica en la página
+    np.savez_compressed(C.MODELO / "vecindario.npz", lat=X_ent["lat"].to_numpy(np.float32), lon=X_ent["lon"].to_numpy(np.float32),
+                        tipo=X_ent["property_type"].map({t: i for i, t in enumerate(C.TIPOS)}).to_numpy(np.int8),
+                        area=X_ent["surface_total"].to_numpy(np.float32),
+                        ppm=(np.asarray(y_ent, float) / X_ent["surface_total"].to_numpy(float)).astype(np.float32))
     ficha = {"modelo": f"Bosque aleatorio ({C.ARBOLES} árboles, hoja mínima {C.HOJA}) sobre el logaritmo del precio",
              "entradas": ENTRADAS, "datos": {"ventas": len(df), "entrenamiento": len(X_ent), "prueba": len(X_prueba),
                                              "fuente": "Properati Data vía Kaggle (" + C.DATASET_KAGGLE + "), anuncios 2019-2020"},
@@ -86,4 +97,4 @@ if __name__ == "__main__":
              "aviso": "Precios de OFERTA de 2019-2020, no de venta ni actuales. Cargue con joblib solo modelos creados por usted."}
     (C.MODELO / "ficha.json").write_text(json.dumps(ficha, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nGuardado en {C.MODELO}: modelo.joblib ({(C.MODELO / 'modelo.joblib').stat().st_size / 1e6:.0f} MB), rango.json, "
-          f"ficha.json, ciudades.json ({len(ciudades)} ciudades), zonas.json")
+          f"ficha.json, ciudades.json ({len(ciudades)} ciudades), zonas.json, vecindario.npz")

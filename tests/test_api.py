@@ -2,6 +2,7 @@
 import json
 
 import joblib
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from sklearn.model_selection import cross_val_predict
@@ -17,7 +18,7 @@ BOGOTA = {"tipo": "Apartamento", "ciudad": "Bogotá D.C", "lat": 4.68, "lon": -7
 @pytest.fixture(scope="module")
 def cliente(tmp_path_factory):
     carpeta = tmp_path_factory.mktemp("modelo")
-    X_ent, X_prueba, y_ent, y_prueba = separar(ventas(600))
+    X_ent, X_prueba, y_ent, y_prueba = separar(ventas(2000))           # suficientes para tener ventas cerca de cada punto
     rango = rango_desde_validacion(cross_val_predict(construir(arboles=20), X_ent, y_ent, cv=pliegues()), y_ent)
     rango["cobertura_en_prueba"] = 0.9
     modelo = construir(arboles=20).fit(X_ent, y_ent)
@@ -26,7 +27,14 @@ def cliente(tmp_path_factory):
     ficha = {"modelo": "prueba", "datos": {"ventas": 600}, "prueba": m, "comparacion_prueba": {"Modelo": m},
              "por_rango_pct_mediano": {}, "cobertura_rango": 0.9}
     (carpeta / "rango.json").write_text(json.dumps(rango), encoding="utf-8")
+    (carpeta / "ajuste.json").write_text(json.dumps({"factor": 1.5, "variacion_pct": 50.0, "variacion_real_pct": 1.0,
+                                                     "fecha_indice": "2026-06-30", "fecha_indice_texto": "junio de 2026",
+                                                     "periodo_datos": "marzo de 2019 a marzo de 2020", "fuente": "IPVU"}), encoding="utf-8")
     PrecioPorZona.desde_ventas(X_ent, y_ent).guardar(carpeta / "zonas.json")
+    tipos = ["Apartamento", "Casa", "Oficina", "Local comercial"]
+    np.savez_compressed(carpeta / "vecindario.npz", lat=X_ent["lat"].to_numpy(np.float32), lon=X_ent["lon"].to_numpy(np.float32),
+                        tipo=X_ent["property_type"].map(tipos.index).to_numpy(np.int8), area=X_ent["surface_total"].to_numpy(np.float32),
+                        ppm=(np.asarray(y_ent, float) / X_ent["surface_total"].to_numpy(float)).astype(np.float32))
     (carpeta / "ficha.json").write_text(json.dumps(ficha), encoding="utf-8")
     (carpeta / "ciudades.json").write_text(json.dumps([{"ciudad": "Bogotá D.C", "ventas": 200, "lat": 4.65, "lon": -74.07}]),
                                            encoding="utf-8")
@@ -43,7 +51,8 @@ def test_estimar_devuelve_estimado_y_rango(cliente):
     assert r.status_code == 200
     d = r.json()
     assert 0 < d["rango"]["bajo"] < d["estimado"] < d["rango"]["alto"]
-    assert d["rango"]["confianza"] == 0.9 and d["avisos"] == []
+    assert d["rango"]["confianza"] == 0.9
+    assert not any("1.500 millones" in a or "pocas ventas de «" in a or "baños" in a for a in d["avisos"])
 
 
 def test_avisa_ciudad_con_pocos_datos_y_banos_faltantes(cliente):
@@ -94,3 +103,35 @@ def test_curva_de_precio_por_area(cliente):
     assert 15 <= areas[0] and areas[-1] <= 1000
     assert all(p["bajo"] < p["estimado"] < p["alto"] for p in puntos)
     assert cliente.post("/curva", json={**BOGOTA, "area_m2": 3}).status_code == 422
+
+
+def test_la_pagina_web_se_sirve_en_la_raiz(cliente):
+    r = cliente.get("/")
+    assert r.status_code == 200 and "¿Cuánto vale un inmueble en Colombia?" in r.text
+    assert cliente.get("/app.js").status_code == 200 and cliente.get("/estilos.css").status_code == 200
+    assert cliente.post("/estimar", json=BOGOTA).status_code == 200          # la API sigue funcionando con la página montada
+
+
+def test_zona_da_el_area_tipica_de_cada_tipo(cliente):
+    z = cliente.get("/zona", params={"lat": 4.65, "lon": -74.07, "tipo": "Casa"}).json()
+    assert z["ventas_tipo"] >= 5 and 30 <= z["area_tipica"] <= 300 and z["radio_km"] == 1.5
+    assert cliente.get("/zona", params={"lat": 4.65, "lon": -74.07, "tipo": "Lote"}).status_code == 422
+
+
+def test_avisa_cuando_hay_pocas_ventas_parecidas_cerca(cliente):
+    lejos = cliente.post("/estimar", json={**BOGOTA, "lat": 10.4, "lon": -75.5}).json()      # Cartagena: sin ventas en los datos de prueba
+    assert lejos["zona"]["parecidas"] == 0 and any("no hay apartamentos de un tamaño parecido" in a for a in lejos["avisos"])
+    assert any("1,5 km" in a for a in lejos["avisos"])
+
+
+def test_lo_que_hay_en_la_zona(cliente):
+    z = cliente.post("/estimar", json=BOGOTA).json()["zona"]
+    assert z["area_parecida"] == [56, 104] and z["ventas_tipo"] >= z["parecidas"] >= 0
+    assert z["precio_m2_tipico"] > 0 and {o["tipo"] for o in z["otros"]} == {"Casa", "Oficina", "Local comercial"}
+
+
+def test_envia_el_precio_del_modelo_y_el_de_hoy(cliente):
+    d = cliente.post("/estimar", json=BOGOTA).json()
+    assert abs(d["hoy"]["estimado"] - d["estimado"] * 1.5) <= 1 and abs(d["hoy"]["alto"] - d["rango"]["alto"] * 1.5) <= 1
+    assert d["ajuste"]["fecha_indice_texto"] == "junio de 2026"
+    assert cliente.get("/modelo").json()["ajuste"]["factor"] == 1.5

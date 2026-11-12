@@ -4,7 +4,8 @@
 local), este proyecto estima el precio de venta en cualquier ciudad de Colombia y dice **qué tan segura es la
 estimación**, con un rango que contiene el precio real 9 de cada 10 veces.
 
-Entrenado con 128.634 ventas reales publicadas en Properati.
+Entrenado con 128.634 ventas publicadas en Properati entre marzo de 2019 y marzo de 2020, y llevado a precios de hoy
+con el índice de precios de la vivienda usada del Banco de la República.
 
 ## Resultado: ¿le gana a lo que haría cualquiera?
 
@@ -23,13 +24,21 @@ exacta, el área, los baños y el tipo, y aprende cómo se combinan en vez de ap
 
 ## Un ejemplo
 
-| Inmueble | Estimado | Rango (90 %) |
-|---|---:|---:|
-| Apartamento de 80 m² y 2 baños, norte de Bogotá | 601 millones | 353 a 1.006 millones |
-| El mismo apartamento, sur de Bogotá | 266 millones | 163 a 413 millones |
-| Casa de 200 m² y 3 baños, El Poblado (Medellín) | 637 millones | 374 a 1.067 millones |
+| Inmueble | Modelo (2019–2020) | Rango (90 %) | Hoy (ajuste) |
+|---|---:|---:|---:|
+| Apartamento de 80 m² y 2 baños, norte de Bogotá | 601 millones | 353 a 1.006 millones | 941 millones |
+| El mismo apartamento, sur de Bogotá | 266 millones | 163 a 413 millones | 416 millones |
+| Casa de 200 m² y 3 baños, El Poblado (Medellín) | 637 millones | 374 a 1.067 millones | 997 millones |
 
-Precios de oferta de 2019–2020.
+El modelo da precios de oferta de 2019–2020; la última columna los lleva a junio de 2026 con el IPVU (×1,5657).
+
+## Precio de hoy
+
+El modelo aprendió con precios de oferta de **marzo de 2019 a marzo de 2020**. Para mostrar un precio de hoy se usa el
+**índice de precios de la vivienda usada (IPVU) del Banco de la República** ([`referencias/`](referencias/)): entre los
+trimestres de los anuncios (promediados según cuántos se publicaron en cada uno) y junio de 2026 subió **56,6 %**.
+Descontando la inflación subió apenas **1,4 %**: casi todo es inflación. Es un ajuste general, igual para todo el país;
+la página permite ver el precio de hoy o el del modelo.
 
 ## Cómo funciona
 
@@ -85,7 +94,8 @@ Todo lo que se probó, con sus números, está en [`experimentos/RESULTADOS.md`]
 
 ## Límites
 
-- Son **precios de oferta** de 2019 y 2020: lo que pedía el vendedor, no el precio de cierre ni el de hoy.
+- Son **precios de oferta** de marzo de 2019 a marzo de 2020: lo que pedía el vendedor, no el de cierre. El precio de
+  hoy es un ajuste nacional con el IPVU: cada ciudad y cada zona cambió distinto.
 - El modelo no sabe el estrato, el estado, el piso ni los acabados: ahí está la mayor parte del error que queda.
 - Los inmuebles de **más de 1.500 millones** se estiman peor (24 % de error mediano): son pocos y muy distintos entre sí.
 - Una sola fuente de datos: no se ha comparado con otras.
@@ -102,6 +112,7 @@ Una API con FastAPI que carga el modelo una vez y responde en milisegundos:
 |---|---|
 | `POST /estimar` | Los 6 datos del inmueble → estimado, rango (90 %), **explicación** y avisos cuando la estimación es menos segura |
 | `POST /curva` | El estimado para áreas de un tercio a tres veces la del inmueble, en el mismo lugar: «¿y si fuera más grande?» |
+| `GET /zona` | Lo que hay a menos de 1,5 km: ventas de cada tipo, área y precio por m² típicos (la página propone el área con esto) |
 | `GET /opciones` | Tipos de inmueble, las 64 ciudades con suficientes ventas (con su centro, para el mapa) y el área permitida |
 | `GET /modelo` | Qué tan confiable es: error, comparación con las reglas simples, precisión por rango de precio y límites |
 | `GET /salud` | Si el servicio está vivo y el modelo cargado |
@@ -123,12 +134,34 @@ cuánto la corrige el modelo. En el sur de Bogotá, por ejemplo, la zona no tien
 promedio de toda la ciudad: el modelo, que ve la ubicación exacta, la corrige un 36 % hacia abajo.
 
 Los datos inválidos (un tipo que no existe, un área fuera de 15–1.000 m², coordenadas fuera de Colombia) se rechazan
-con un mensaje en español.
+con un mensaje en español. Y cuando a menos de 1,5 km hay menos de 20 ventas parecidas (mismo tipo, área ±30 %), la
+respuesta lo **avisa**: la estimación se apoya en otras zonas y puede desviarse (ver el experimento 10 de
+[`RESULTADOS.md`](experimentos/RESULTADOS.md), que nació de probar la página con una casa en Bucaramanga).
+
+## Página web
+
+La misma API sirve una página (carpeta [`web/`](web/)) en `http://127.0.0.1:8000`:
+
+- Arranca mostrando el **precio de hoy**; un interruptor cambia al precio del modelo (2019–2020), y con él cambian
+  todos los valores en pesos de la página.
+- Se marca el inmueble en el **mapa** (OpenStreetMap) y se eligen tipo, área y baños. Al cambiar el tipo, el área se
+  ajusta sola a la típica de ese tipo en la zona (una casa no mide lo mismo que un apartamento).
+- El resultado muestra el precio y su **rango dibujado como una cota de plano**, con una marca de dónde quedaría la regla
+  simple de la zona: se ve cuánto la corrige el modelo.
+- **«Lo que hay en la zona»**: cuántas ventas de ese tipo hay a menos de 1,5 km, su área y precio por m² típicos,
+  cuántas tienen un tamaño parecido (si son pocas, lo dice) y lo mismo de los otros tipos.
+- **«Cómo se llegó a este precio»** cuenta en dos pasos la explicación de la API.
+- **«¿Y si fuera más grande o más pequeño?»**: al mover el área se recalcula al instante, y una curva muestra el precio
+  para otras áreas en el mismo lugar. Sale en escalones, como aprende un bosque aleatorio, y así se muestra.
+- **«¿Qué tan confiable es?»**: la comparación con las reglas simples, la precisión por rango de precio y los límites,
+  todo leído de la API (la página no tiene cifras escritas a mano).
+
+HTML, CSS y JavaScript sin frameworks; la tipografía es Archivo (Google Fonts) y el mapa usa Leaflet.
 
 ## Próximamente
 
 - Imagen de Docker.
-- Página web con mapa.
+- Publicarla en internet.
 
 ## Cómo correrlo
 
@@ -141,7 +174,7 @@ python -m venv .venv
 .venv/bin/python scripts/bajar_datos.py    # ~540 MB de Kaggle; necesita un token (ver datos/README.md)
 .venv/bin/python scripts/limpiar.py        # 970.068 anuncios → 128.634 ventas
 .venv/bin/python scripts/entrenar.py       # entrena, mide y guarda modelos/precio_vivienda/ (~1 minuto)
-.venv/bin/python -m pytest                 # 38 pruebas
+.venv/bin/python -m pytest                 # 46 pruebas
 ```
 
 Para estimar desde Python:
@@ -165,9 +198,12 @@ src/precio_vivienda/
   zonas.py         precio por m² de referencia por zona (la regla simple y la explicación)
   evaluacion.py    reparto, métricas, reglas simples y rango de predicción
   prediccion.py    estimador con validación de la entrada
+  ajuste.py        precio de hoy con el índice de vivienda usada
 api/               la API con FastAPI
+web/               la página (HTML, CSS y JavaScript)
 scripts/           bajar datos, limpiar y entrenar
 experimentos/      resultados de todo lo probado y comparación de modelos
+referencias/       el índice de precios de vivienda usada del Banco de la República
 notebooks/         exploración de los datos
 tests/             pruebas con datos inventados (fuga de datos, filtros, rango, entradas inválidas)
 ```

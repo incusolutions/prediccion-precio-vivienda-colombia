@@ -1,10 +1,13 @@
 """API del estimador de precios de vivienda.
 
-    .venv/bin/uvicorn api.main:app --reload        # desde la raíz del proyecto; documentación en http://127.0.0.1:8000/docs
+    .venv/bin/uvicorn api.main:app --reload        # desde la raíz del proyecto
+    http://127.0.0.1:8000        la página web (carpeta web/)
+    http://127.0.0.1:8000/docs   la documentación interactiva de la API
 
 Rutas:
     POST /estimar    los 6 datos del inmueble → estimado, rango (90 %), explicación y avisos
     POST /curva      el estimado para varias áreas en el mismo lugar («¿y si fuera más grande?»)
+    GET  /zona       área típica y número de ventas de un tipo cerca de un punto (para proponer el área en la página)
     GET  /opciones   tipos de inmueble, ciudades con suficientes datos (con su centro) y área permitida
     GET  /modelo     qué tan confiable es: error, comparación con reglas simples, precisión por rango, límites
     GET  /salud      el servidor está vivo y el modelo cargado
@@ -21,6 +24,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -29,8 +33,11 @@ from precio_vivienda import config as C                         # noqa: E402
 from precio_vivienda.prediccion import Estimador                # noqa: E402
 
 CARO = 1_500_000_000                                             # por encima, el error mediano sube a ~24 %
+POCAS_PARECIDAS = 20                                             # menos ventas parecidas cerca: se avisa
+PLURAL = {"Apartamento": "apartamentos", "Casa": "casas", "Oficina": "oficinas", "Local comercial": "locales"}
 EJEMPLO = {"tipo": "Apartamento", "ciudad": "Bogotá D.C", "lat": 4.676, "lon": -74.048, "area_m2": 80, "banos": 2}
-LIMITES = ["Son precios de oferta de 2019 y 2020 (lo que pedía el vendedor), no de cierre ni actuales.",
+LIMITES = ["Aprendió con precios de oferta (lo que pedía el vendedor) de anuncios de marzo de 2019 a marzo de 2020, no con "
+           "precios de cierre. El precio de hoy es un ajuste general con un índice nacional.",
            "El modelo no conoce el estrato, el estado, el piso ni los acabados.",
            "Los inmuebles de más de 1.500 millones se estiman con más error.",
            "Datos de una sola fuente: anuncios de Properati."]
@@ -78,10 +85,46 @@ class Explicacion(BaseModel):
     ajuste_modelo_pct: float = Field(description="Cuánto corrige el modelo a la regla simple, en %")
 
 
+class OtroTipo(BaseModel):
+    tipo: str
+    ventas: int
+    area_tipica: float | None = None
+    precio_m2_tipico: float | None = None
+
+
+class Zona(BaseModel):
+    radio_km: float
+    ventas_tipo: int = Field(description="Ventas de ese tipo a menos de radio_km (en los datos de entrenamiento)")
+    parecidas: int | None = Field(default=None, description="De ellas, cuántas tienen un área parecida (±30 %)")
+    area_parecida: list[int] | None = Field(default=None, description="El área que se considera parecida: [mínima, máxima]")
+    area_tipica: float | None = Field(default=None, description="Área mediana de ese tipo cerca (si hay 5 o más ventas)")
+    precio_m2_tipico: float | None = Field(default=None, description="Precio por m² mediano de ese tipo cerca (si hay 5 o más)")
+    otros: list[OtroTipo] = Field(default=[], description="Lo mismo para los otros tipos de inmueble")
+
+
+class Ajuste(BaseModel):
+    factor: float = Field(description="Multiplicador para llevar los precios del modelo a la fecha del índice")
+    variacion_pct: float = Field(description="Cuánto subieron los precios de la vivienda usada desde los anuncios, en %")
+    variacion_real_pct: float = Field(description="Lo mismo descontando la inflación, en %")
+    fecha_indice: str
+    fecha_indice_texto: str
+    periodo_datos: str = Field(description="Cuándo se publicaron los anuncios con que aprendió el modelo")
+    fuente: str
+
+
+class PrecioHoy(BaseModel):
+    estimado: int
+    bajo: int
+    alto: int
+
+
 class Estimacion(BaseModel):
     estimado: int = Field(description="Precio estimado en pesos colombianos")
     rango: Rango
     explicacion: Explicacion | None = Field(default=None, description="De la regla simple al modelo")
+    zona: Zona | None = Field(default=None, description="Cuántas ventas parecidas respaldan la estimación cerca")
+    hoy: PrecioHoy | None = Field(default=None, description="El estimado y su rango llevados a la fecha del índice (ajuste general)")
+    ajuste: Ajuste | None = Field(default=None, description="Cómo se llevó a precios de hoy")
     avisos: list[str] = Field(description="Por qué esta estimación puede ser menos segura (vacío si no hay nada que advertir)")
 
 
@@ -106,13 +149,21 @@ def estimar(inmueble: Inmueble):
         avisos.append("En inmuebles de más de 1.500 millones el modelo se equivoca más (error mediano ~24 %).")
     if inmueble.ciudad not in {c["ciudad"] for c in estado["ciudades"]}:
         avisos.append(f"Hay pocas ventas de «{inmueble.ciudad}» en los datos: la estimación se apoya sobre todo en las coordenadas.")
+    zona = estado["estimador"].vecindario(inmueble.lat, inmueble.lon, inmueble.tipo, inmueble.area_m2)
+    if zona and zona["parecidas"] is not None and zona["parecidas"] < POCAS_PARECIDAS:
+        cuantas = "no hay" if zona["parecidas"] == 0 else f"hay solo {zona['parecidas']}"
+        avisos.append(f"A menos de {str(zona['radio_km']).replace('.', ',')} km {cuantas} {PLURAL[inmueble.tipo]} de un tamaño parecido en los datos: "
+                      f"la estimación se apoya en {PLURAL[inmueble.tipo]} de otras zonas y puede desviarse.")
     if inmueble.banos is None:
         avisos.append("Sin el número de baños se usa el valor típico: la estimación es un poco menos precisa.")
     cobertura = estado["estimador"].rango.get("cobertura_en_prueba", 0.9)
     e = estado["estimador"].explicar(entrada, r["estimado"])
     explicacion = Explicacion(**{**e, "precio_m2_referencia": round(e["precio_m2_referencia"]), "precio_referencia": round(e["precio_referencia"]),
                                  "ajuste_modelo_pct": round(e["ajuste_modelo_pct"], 1)}) if e else None
-    return Estimacion(estimado=round(r["estimado"]), avisos=avisos, explicacion=explicacion,
+    a = estado["estimador"].ajuste
+    hoy = PrecioHoy(estimado=round(r["estimado"] * a["factor"]), bajo=round(r["bajo"] * a["factor"]), alto=round(r["alto"] * a["factor"])) if a else None
+    return Estimacion(estimado=round(r["estimado"]), avisos=avisos, explicacion=explicacion, zona=Zona(**zona) if zona else None,
+                      hoy=hoy, ajuste=Ajuste(**a) if a else None,
                       rango=Rango(bajo=round(r["bajo"]), alto=round(r["alto"]), confianza=round(cobertura, 3)))
 
 
@@ -136,6 +187,15 @@ def curva(inmueble: Inmueble):
     return [PuntoCurva(area_m2=p["area_m2"], estimado=round(p["estimado"]), bajo=round(p["bajo"]), alto=round(p["alto"])) for p in puntos]
 
 
+@app.get("/zona", response_model=Zona | None, summary="Ventas de un tipo cerca de un punto y su área típica")
+def zona(lat: float, lon: float, tipo: str):
+    """Para proponer el área en la página: si hay 5 o más ventas de ese tipo a menos de 1,5 km, su área mediana."""
+    if tipo not in C.TIPOS:
+        raise HTTPException(status_code=422, detail=f"Tipo de inmueble no válido: use uno de estos: {', '.join(C.TIPOS)}")
+    z = estado["estimador"].vecindario(lat, lon, tipo)
+    return Zona(**z) if z else None
+
+
 @app.get("/opciones", summary="Tipos de inmueble, ciudades y área permitida")
 def opciones():
     return {"tipos": C.TIPOS, "ciudades": estado["ciudades"], "area_m2": {"minima": C.M2_MIN, "maxima": C.M2_MAX}}
@@ -151,9 +211,14 @@ def modelo():
             "comparacion": [{"metodo": nombre, "error_pct_mediano": round(m["error_pct_mediano"], 1),
                              "dentro_20_pct": round(m["dentro_20"] * 100, 1)} for nombre, m in f["comparacion_prueba"].items()],
             "error_por_rango_de_precio": f.get("por_rango_pct_mediano"), "cobertura_rango": f.get("cobertura_rango"),
+            "ajuste": estado["estimador"].ajuste,
             "limites": LIMITES}
 
 
 @app.get("/salud", summary="Estado del servicio")
 def salud():
     return {"estado": "ok", "modelo_cargado": "estimador" in estado}
+
+
+# La página web (web/) en la raíz. Va al final: las rutas de la API, definidas antes, tienen prioridad.
+app.mount("/", StaticFiles(directory=Path(__file__).resolve().parents[1] / "web", html=True), name="web")

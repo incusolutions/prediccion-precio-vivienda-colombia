@@ -1,0 +1,137 @@
+/* Tema: plano de arquitectura y de catastro. Una sola familia (Archivo) con su eje de ancho:
+   expandida para precios y títulos (rótulo de plano), normal para leer. Un único acento: el amarillo del estimado. */
+:root {
+  color-scheme: light;
+  --papel: #eef0ec;
+  --papel-alto: #f7f8f5;
+  --tinta: #1f2a33;
+  --tinta-suave: #55626c;
+  --cota: #2f5d8c;
+  --cota-tenue: #2f5d8c22;
+  --linea: #c9cfc8;
+  --amarillo: #f2b705;
+  --verde: #3e6b48;
+  --error: #b3261e;
+  --ancho-panel: 460px;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--papel); color: var(--tinta);
+  font-family: "Archivo", system-ui, sans-serif; font-size: 16px; line-height: 1.55; font-stretch: 100%;
+}
+h1, h2, h3 { font-stretch: 125%; line-height: 1.1; margin: 0; }
+h1 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 750; letter-spacing: -0.01em; }
+h2 { font-size: 19px; font-weight: 700; }
+h3 { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+p { margin: 0; }
+a { color: var(--cota); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--cota); outline-offset: 2px; }
+
+/* ---------- distribución: el mapa manda ---------- */
+.app { display: grid; grid-template-columns: minmax(0, 1fr) var(--ancho-panel); min-height: 100vh; }
+.mapa { position: sticky; top: 0; height: 100vh; border-right: 1px solid var(--linea); background: #dfe3dc; }
+.panel { padding: 36px 32px 48px; display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.intro { color: var(--tinta-suave); max-width: 62ch; margin-top: 12px; }
+
+/* ---------- formulario ---------- */
+.formulario { display: flex; flex-direction: column; gap: 18px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.etiqueta, legend { font-size: 14px; font-weight: 600; color: var(--tinta-suave); padding: 0; margin-bottom: 6px; }
+.fila { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 14px; }
+.opciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.opcion { position: relative; }
+.opcion input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.opcion span {
+  display: inline-block; padding: 7px 12px; border: 1px solid var(--linea); border-radius: 3px;
+  background: var(--papel-alto); font-size: 15px; cursor: pointer; transition: border-color .15s, background .15s;
+}
+.opcion input:checked + span { border-color: var(--tinta); background: var(--tinta); color: var(--papel-alto); }
+.opcion input:focus-visible + span { outline: 2px solid var(--cota); outline-offset: 2px; }
+select, input[type="number"] {
+  font: inherit; color: inherit; width: 100%; padding: 8px 10px; border: 1px solid var(--linea); border-radius: 3px;
+  background: var(--papel-alto);
+}
+.con-unidad { display: flex; align-items: center; gap: 8px; }
+.con-unidad span { color: var(--tinta-suave); }
+.ubicacion { font-size: 14px; color: var(--tinta-suave); }
+.ubicacion strong { color: var(--tinta); font-weight: 600; }
+.nota-area { font-size: 14px; color: var(--tinta); border-left: 3px solid var(--cota); padding-left: 10px; }
+.boton {
+  align-self: flex-start; font: inherit; font-weight: 700; font-stretch: 112%; padding: 11px 22px; border: 0; border-radius: 3px;
+  background: var(--tinta); color: var(--papel-alto); cursor: pointer;
+}
+.boton:hover { background: #2c3b47; }
+.boton[disabled] { opacity: .6; cursor: progress; }
+.error { color: var(--error); font-size: 15px; border-left: 3px solid var(--error); padding-left: 10px; }
+
+/* ---------- resultado ---------- */
+.resultado { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--tinta); padding-top: 22px; }
+.precio { font-size: clamp(48px, 5.6vw, 72px); font-weight: 800; font-stretch: 125%; letter-spacing: -0.02em; line-height: 1; }
+.precio small { display: block; font-size: 16px; font-weight: 500; font-stretch: 100%; letter-spacing: 0; color: var(--tinta-suave); margin-top: 8px; }
+.epoca { display: inline-flex; border: 1px solid var(--tinta); border-radius: 3px; overflow: hidden; align-self: flex-start; }
+.epoca button { font: inherit; font-size: 14px; padding: 6px 12px; border: 0; background: var(--papel-alto); color: var(--tinta); cursor: pointer; }
+.epoca button + button { border-left: 1px solid var(--tinta); }
+.epoca button[aria-pressed="true"] { background: var(--tinta); color: var(--papel-alto); }
+.nota-ajuste { font-size: 14px; color: var(--tinta-suave); max-width: 62ch; }
+.cota { width: 100%; height: auto; overflow: visible; }
+.cota text, .curva text { font-family: "Archivo", sans-serif; fill: var(--tinta); }
+.confianza { font-size: 15px; color: var(--tinta-suave); }
+.avisos { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.avisos li { font-size: 14px; padding: 8px 12px; background: #f2b70522; border-left: 3px solid var(--amarillo); }
+.zona-otros { list-style: none; padding: 0; margin: 4px 0 0; font-size: 14px; color: var(--tinta-suave); display: flex; flex-direction: column; gap: 3px; }
+.zona .pocas { color: var(--tinta); border-left: 3px solid var(--amarillo); padding-left: 10px; }
+.zona, .explicacion, .ysi { display: flex; flex-direction: column; gap: 10px; padding-top: 18px; border-top: 1px dashed var(--linea); }
+.explicacion p, .zona p { max-width: 62ch; }
+.zona b { font-weight: 700; }
+.explicacion b { font-weight: 700; }
+.deslizador { display: grid; grid-template-columns: auto minmax(0, 1fr) 70px; align-items: center; gap: 12px; }
+.deslizador .etiqueta { margin: 0; }
+.deslizador output { font-weight: 700; text-align: right; }
+input[type="range"] { width: 100%; accent-color: var(--tinta); }
+.curva { width: 100%; height: auto; touch-action: pan-y; }
+.nota { font-size: 13.5px; color: var(--tinta-suave); max-width: 66ch; }
+
+/* ---------- ¿qué tan confiable es? ---------- */
+.confiable { background: var(--papel-alto); border-top: 1px solid var(--linea); }
+.confiable-contenido { max-width: 920px; margin: 0 auto; padding: 64px 32px 48px; display: flex; flex-direction: column; gap: 22px; }
+.confiable h2 { font-size: clamp(24px, 3vw, 32px); }
+.comparacion { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+.metodo { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 4px 20px; align-items: center; }
+.metodo .nombre { font-size: 15px; }
+.metodo svg { width: 100%; max-width: 560px; height: auto; overflow: visible; }
+.metodo.modelo .nombre { font-weight: 700; }
+.columnas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; margin-top: 18px; }
+.tabla { width: 100%; border-collapse: collapse; font-size: 15px; }
+.tabla th { text-align: left; font-weight: 600; color: var(--tinta-suave); border-bottom: 1px solid var(--tinta); padding: 6px 0; }
+.tabla td { border-bottom: 1px solid var(--linea); padding: 7px 0; }
+.tabla td:last-child, .tabla th:last-child { text-align: right; }
+.limites { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+.pie { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--linea); font-size: 14px; color: var(--tinta-suave); }
+
+/* ---------- mapa ---------- */
+.leaflet-container { font-family: "Archivo", sans-serif; }
+.leaflet-tile-pane { filter: grayscale(1) contrast(.88) brightness(1.06); }   /* el mapa en tinta de plano */
+.marca-inmueble { width: 22px; height: 22px; }
+.marca-inmueble div {
+  width: 16px; height: 16px; margin: 3px; transform: rotate(45deg); background: var(--amarillo);
+  border: 2px solid var(--tinta); box-shadow: 0 0 0 4px #f2b70533;
+}
+
+/* ---------- movimiento: solo la cota que se dibuja ---------- */
+.trazo { stroke-dasharray: 400; stroke-dashoffset: 400; animation: dibujar .7s ease-out forwards; }
+@keyframes dibujar { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .trazo { animation: none; stroke-dashoffset: 0; } }
+
+/* ---------- pantallas pequeñas ---------- */
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .mapa { position: relative; height: 46vh; border-right: 0; border-bottom: 1px solid var(--linea); }
+  .panel { padding: 24px 16px 40px; }
+  .confiable-contenido { padding: 44px 16px 36px; }
+  .columnas { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .metodo { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) { .fila { grid-template-columns: minmax(0, 1fr); } }
