@@ -27,7 +27,8 @@ def construir(arboles=C.ARBOLES, hoja=C.HOJA, semilla=C.SEMILLA, n_jobs=None, re
                               OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=C.MIN_FRECUENCIA, sparse_output=False)),
          CATEGORICAS),
     ])
-    modelo = regresor or RandomForestRegressor(arboles, min_samples_leaf=hoja, random_state=semilla, n_jobs=n_jobs)
+    # «is None» y no «or»: un bosque sin entrenar no se puede evaluar como verdadero/falso (falla al pedir su longitud)
+    modelo = regresor if regresor is not None else RandomForestRegressor(arboles, min_samples_leaf=hoja, random_state=semilla, n_jobs=n_jobs)
     pipe = Pipeline([("variables", FunctionTransformer(agregar)), ("preparacion", preparacion), ("modelo", modelo)])
     # El precio tiene una cola larga (de 20 millones a 10.000 millones): con el logaritmo el modelo aprende errores
     # en porcentaje y no en pesos, y no descuida los inmuebles baratos.

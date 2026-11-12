@@ -2,6 +2,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 
 from datos_prueba import ventas
 from precio_vivienda.evaluacion import separar
@@ -54,3 +55,11 @@ def test_lo_que_aprende_la_preparacion_sale_solo_del_entrenamiento(entrenado):
     mediana_aprendida = modelo.regressor_.named_steps["preparacion"].named_transformers_["num"][0].statistics_
     mediana_entrenamiento = agregar(X_ent)[["lat", "lon", "surface_total", "bathrooms"]].median().to_numpy()
     assert np.allclose(mediana_aprendida[:4], mediana_entrenamiento)
+
+
+@pytest.mark.parametrize("regresor", [RandomForestRegressor(10, random_state=0), HistGradientBoostingRegressor(max_iter=20)])
+def test_acepta_otro_regresor_para_los_experimentos(regresor):
+    X_ent, X_prueba, y_ent, _ = separar(ventas(300))
+    modelo = construir(regresor=regresor).fit(X_ent, y_ent)
+    assert modelo.regressor_.named_steps["modelo"].__class__ is regresor.__class__
+    assert (modelo.predict(X_prueba) > 0).all()
