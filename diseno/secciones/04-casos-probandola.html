@@ -1,0 +1,31 @@
+  <section class="bloque">
+    <h2>Lo que encontré probándola</h2>
+    <p class="texto">Tres casos reales de Bucaramanga, probando la app con apartamentos y casas que conozco. Cada uno cambió algo del proyecto.</p>
+
+    <article class="caso">
+      <h3>Una casa valía un tercio menos que un apartamento igual</h3>
+      <dl class="caso-pasos">
+        <div><dt>Lo que pasó</dt><dd>En Cabecera, una casa de 80 m² salía 32 % más barata que un apartamento del mismo tamaño. Las ventas de la zona sugerían entre 10 y 20 %.</dd></div>
+        <div><dt>Lo que se midió</dt><dd>Cerca había menos de 20 casas de ese tamaño, y el modelo completaba con casas pequeñas de otras ciudades. Darle el precio por m² de la zona arreglaba este caso, pero empeoraba el error en general: de 15,25 % a 16,18 %.</dd></div>
+        <div><dt>Lo que se decidió</dt><dd>No adoptar ese cambio. La app avisa cuando hay pocas ventas parecidas cerca, muestra lo que hay en la zona y propone el área típica de cada tipo de inmueble.</dd></div>
+      </dl>
+    </article>
+
+    <article class="caso">
+      <h3>Un baño más bajaba el precio</h3>
+      <dl class="caso-pasos">
+        <div><dt>Lo que pasó</dt><dd>En El Prado, un apartamento de 94 m² valía menos con 3 baños que con 2. Las ventas de la zona dicen lo contrario.</dd></div>
+        <div><dt>Lo que se midió</dt><dd>En 9 de cada 100 inmuebles, agregar un baño bajaba el precio más de 5 %; agregar 10 m², en casi 12 de cada 100. El bosque aleatorio copiaba a unos pocos vecinos baratos.</dd></div>
+        <div><dt>Lo que se decidió</dt><dd>Promediar el bosque con un boosting que obedece la regla «más área y más baños nunca bajan el precio». Las incoherencias bajaron a entre 1 y 4 de cada 1.000, a cambio de unos 0,7 puntos de error.</dd></div>
+      </dl>
+    </article>
+
+    <article class="caso">
+      <h3>Tres baños en 53 m² duplicaban el precio</h3>
+      <dl class="caso-pasos">
+        <div><dt>Lo que pasó</dt><dd>En Nueva Foresta, un apartamento de 53 m² pasaba de 218 a 421 millones al ponerle un tercer baño.</dd></div>
+        <div><dt>Lo que se midió</dt><dd>En los datos casi no hay apartamentos así: 77 en todo el país y uno en Bucaramanga, algunos con errores evidentes. El modelo no tenía de dónde aprender y adivinaba.</dd></div>
+        <div><dt>Lo que se decidió</dt><dd>La app no deja elegir más baños de los que son comunes para el área, y la API avisa cuando una combinación casi no existe en los datos.</dd></div>
+      </dl>
+    </article>
+  </section>
