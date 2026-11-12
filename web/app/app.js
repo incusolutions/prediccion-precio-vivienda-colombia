@@ -120,7 +120,8 @@ function areaEscritaAMano() { estado.areaManual = true; $("nota-area").hidden = 
 // ------------------------------------------------------------------------------------------- mapa
 let mapa, marca;
 function iniciarMapa() {
-  mapa = L.map("mapa", { zoomControl: true }).setView([estado.lat, estado.lon], 13);
+  mapa = L.map("mapa", { zoomControl: false }).setView([estado.lat, estado.lon], 13);
+  L.control.zoom({ position: "bottomright" }).addTo(mapa);        // abajo a la izquierda va la tarjeta del título
   // OpenStreetMap (abierto, con atribución); en estilos.css se pasa a gris para que combine con el plano
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>', maxZoom: 19,

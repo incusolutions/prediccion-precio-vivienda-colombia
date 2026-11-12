@@ -8,6 +8,15 @@
 .panel { padding: calc(var(--alto-nav) + 20px) 32px 48px; display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 .intro { color: var(--tinta-suave); max-width: 62ch; margin-top: 12px; }
 
+/* En pantallas grandes el título y la explicación salen de la franja derecha y quedan en una tarjeta pequeña sobre el mapa,
+   abajo a la izquierda (fija, como el mapa). En pantallas pequeñas siguen arriba del formulario, como siempre. */
+@media (min-width: 901px) {
+  .encabezado { position: fixed; left: 20px; bottom: 22px; z-index: 800; width: min(340px, calc(100vw - var(--ancho-panel) - 100px));
+    padding: 16px 18px 17px; border: 1px solid var(--linea); border-radius: 16px;
+    background: color-mix(in srgb, var(--papel) 80%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .encabezado h1 { font-size: 20px; font-weight: 300; line-height: 1.12; letter-spacing: -0.01em; }
+  .encabezado .intro { font-size: 13px; line-height: 1.45; margin-top: 8px; }
+}
 
 /* ---------- formulario ---------- */
 .formulario { display: flex; flex-direction: column; gap: 18px; }
