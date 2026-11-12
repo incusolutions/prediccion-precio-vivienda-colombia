@@ -1,4 +1,5 @@
-"""Entrena el modelo, lo mide y lo guarda en modelos/precio_vivienda/ (modelo.joblib, rango.json, ficha.json, ciudades.json,
+"""Entrena el modelo, lo mide y lo guarda en modelos/precio_vivienda/ (el que usa la API) y una copia en
+modelos/versiones/<commit>/ (modelo.joblib, rango.json, ficha.json, ciudades.json,
 zonas.json, vecindario.npz, banos_comunes.json, ajuste.json).
 
 Pasos:
@@ -10,6 +11,8 @@ Uso:  python scripts/entrenar.py      (~2 minutos)
 """
 import json
 import platform
+import shutil
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -34,6 +37,17 @@ from precio_vivienda.zonas import PrecioPorZona                                 
 def mostrar(nombre, m):
     print(f"  {nombre:42s} error mediano {m['error_pct_mediano']:5.1f} % | dentro del 20 %: {m['dentro_20'] * 100:4.1f} % | "
           f"error medio {m['mae'] / 1e6:6.1f} M | R² {m['r2']:.3f}")
+
+
+def version_del_codigo():
+    """El commit de git con que se entrena (con «-cambios» si hay código sin commit): así cada modelo sabe de dónde salió."""
+    try:
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=C.RAIZ, capture_output=True, text=True, check=True).stdout.strip()
+        cambios = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=C.RAIZ, capture_output=True,
+                                 text=True, check=True).stdout.strip()
+        return commit + ("-cambios" if cambios else "")
+    except (OSError, subprocess.CalledProcessError):
+        return "sin-git"
 
 
 if __name__ == "__main__":
@@ -107,6 +121,12 @@ if __name__ == "__main__":
              "versiones": {"python": platform.python_version(), "scikit-learn": sklearn.__version__, "pandas": pd.__version__},
              "creado": datetime.now().isoformat(timespec="seconds"),
              "aviso": "Precios de OFERTA de 2019-2020, no de venta ni actuales. Cargue con joblib solo modelos creados por usted."}
+    ficha["version_codigo"] = version_del_codigo()
     (C.MODELO / "ficha.json").write_text(json.dumps(ficha, indent=2, ensure_ascii=False), encoding="utf-8")
+    # una copia por versión del código, sin borrar las anteriores: para comparar o volver atrás sin reentrenar
+    copia = C.MODELO.parent / "versiones" / ficha["version_codigo"]
+    shutil.rmtree(copia, ignore_errors=True)
+    shutil.copytree(C.MODELO, copia)
+    print(f"Copia de esta versión en {copia.relative_to(C.RAIZ)}")
     print(f"\nGuardado en {C.MODELO}: modelo.joblib ({(C.MODELO / 'modelo.joblib').stat().st_size / 1e6:.0f} MB), rango.json, "
           f"ficha.json, ciudades.json ({len(ciudades)} ciudades), zonas.json, vecindario.npz, banos_comunes.json, ajuste.json")

@@ -202,6 +202,20 @@ Estimador().estimar({"property_type": "Apartamento", "l3": "Bogotá D.C", "lat":
 # [{'estimado': 536775456.0, 'bajo': 318146813.0, 'alto': 889920028.0}]   (en pesos, 2019-2020)
 ```
 
+## Versiones del modelo
+
+Cada vez que se entrena, el modelo queda en `modelos/precio_vivienda/` (el que usa la API) y una copia en
+`modelos/versiones/<commit>/`, con el commit de git del código que lo produjo (y `-cambios` si había código sin
+commit). Así se puede comparar o volver a una versión anterior sin reentrenar. Para servir una versión vieja al lado de la
+actual:
+
+```bash
+MODELO_DIR=modelos/versiones/6e7d453 .venv/bin/uvicorn api.main:app --port 8001
+```
+
+Los modelos no se suben a git (pesan ~40 MB cada uno); con el código de un commit y los mismos datos, el entrenamiento
+da exactamente el mismo modelo.
+
 ## Estructura
 
 ```
