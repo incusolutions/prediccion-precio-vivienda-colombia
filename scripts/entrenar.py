@@ -1,4 +1,5 @@
-"""Entrena el modelo, lo mide y lo guarda en modelos/precio_vivienda/ (modelo.joblib, rango.json, ficha.json, ciudades.json).
+"""Entrena el modelo, lo mide y lo guarda en modelos/precio_vivienda/ (modelo.joblib, rango.json, ficha.json, ciudades.json,
+zonas.json).
 
 Pasos:
   1. aparta la prueba (25 %) al inicio;
@@ -25,6 +26,7 @@ from precio_vivienda import config as C                                         
 from precio_vivienda.evaluacion import (aplicar_rango, metricas, pliegues, por_rango, promedio_por_ciudad,  # noqa: E402
                                         promedio_por_zona, rango_desde_validacion, separar)
 from precio_vivienda.modelo import ENTRADAS, construir                                    # noqa: E402
+from precio_vivienda.zonas import PrecioPorZona                                           # noqa: E402
 
 
 def mostrar(nombre, m):
@@ -72,6 +74,7 @@ if __name__ == "__main__":
     ciudades = [{"ciudad": c, "ventas": int(f.ventas), "lat": round(float(f.lat), 4), "lon": round(float(f.lon), 4)}
                 for c, f in conteo.iterrows()]
     (C.MODELO / "ciudades.json").write_text(json.dumps(ciudades, indent=2, ensure_ascii=False), encoding="utf-8")
+    PrecioPorZona.desde_ventas(X_ent, y_ent).guardar(C.MODELO / "zonas.json")      # para explicar cada estimación
     ficha = {"modelo": f"Bosque aleatorio ({C.ARBOLES} árboles, hoja mínima {C.HOJA}) sobre el logaritmo del precio",
              "entradas": ENTRADAS, "datos": {"ventas": len(df), "entrenamiento": len(X_ent), "prueba": len(X_prueba),
                                              "fuente": "Properati Data vía Kaggle (" + C.DATASET_KAGGLE + "), anuncios 2019-2020"},
@@ -83,4 +86,4 @@ if __name__ == "__main__":
              "aviso": "Precios de OFERTA de 2019-2020, no de venta ni actuales. Cargue con joblib solo modelos creados por usted."}
     (C.MODELO / "ficha.json").write_text(json.dumps(ficha, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nGuardado en {C.MODELO}: modelo.joblib ({(C.MODELO / 'modelo.joblib').stat().st_size / 1e6:.0f} MB), rango.json, "
-          f"ficha.json, ciudades.json ({len(ciudades)} ciudades)")
+          f"ficha.json, ciudades.json ({len(ciudades)} ciudades), zonas.json")

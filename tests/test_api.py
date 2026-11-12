@@ -9,6 +9,7 @@ from sklearn.model_selection import cross_val_predict
 from datos_prueba import ventas
 from precio_vivienda.evaluacion import metricas, pliegues, rango_desde_validacion, separar
 from precio_vivienda.modelo import construir
+from precio_vivienda.zonas import PrecioPorZona
 
 BOGOTA = {"tipo": "Apartamento", "ciudad": "Bogotá D.C", "lat": 4.68, "lon": -74.05, "area_m2": 80, "banos": 2}
 
@@ -25,6 +26,7 @@ def cliente(tmp_path_factory):
     ficha = {"modelo": "prueba", "datos": {"ventas": 600}, "prueba": m, "comparacion_prueba": {"Modelo": m},
              "por_rango_pct_mediano": {}, "cobertura_rango": 0.9}
     (carpeta / "rango.json").write_text(json.dumps(rango), encoding="utf-8")
+    PrecioPorZona.desde_ventas(X_ent, y_ent).guardar(carpeta / "zonas.json")
     (carpeta / "ficha.json").write_text(json.dumps(ficha), encoding="utf-8")
     (carpeta / "ciudades.json").write_text(json.dumps([{"ciudad": "Bogotá D.C", "ventas": 200, "lat": 4.65, "lon": -74.07}]),
                                            encoding="utf-8")
@@ -75,3 +77,20 @@ def test_opciones_modelo_y_salud(cliente):
 
 def test_la_documentacion_existe(cliente):
     assert cliente.get("/docs").status_code == 200
+
+
+def test_la_explicacion_va_de_la_regla_simple_al_modelo(cliente):
+    d = cliente.post("/estimar", json=BOGOTA).json()
+    e = d["explicacion"]
+    assert e["nivel"] in {"zona", "ciudad", "tipo", "todo"} and e["ventas_referencia"] > 0
+    assert abs(e["precio_referencia"] - e["precio_m2_referencia"] * BOGOTA["area_m2"]) <= BOGOTA["area_m2"]   # redondeo
+    assert abs(e["ajuste_modelo_pct"] - (d["estimado"] / e["precio_referencia"] - 1) * 100) < 0.1
+
+
+def test_curva_de_precio_por_area(cliente):
+    puntos = cliente.post("/curva", json=BOGOTA).json()
+    areas = [p["area_m2"] for p in puntos]
+    assert areas == sorted(areas) and BOGOTA["area_m2"] in areas and len(puntos) >= 20
+    assert 15 <= areas[0] and areas[-1] <= 1000
+    assert all(p["bajo"] < p["estimado"] < p["alto"] for p in puntos)
+    assert cliente.post("/curva", json={**BOGOTA, "area_m2": 3}).status_code == 422

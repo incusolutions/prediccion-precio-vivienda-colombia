@@ -6,6 +6,7 @@ from sklearn.model_selection import KFold, train_test_split
 
 from . import config as C
 from .modelo import ENTRADAS
+from .zonas import PrecioPorZona
 
 BANDAS = [0, 150, 250, 400, 700, 1500, np.inf]                   # millones de pesos
 NOMBRES_BANDAS = ["<150M", "150-250", "250-400", "400-700", "700-1500", ">1500"]
@@ -44,20 +45,8 @@ def por_rango(pred, real):
 # ---------------------------------------------------------------------------------------------- reglas simples
 def promedio_por_zona(X_ent, y_ent, X):
     """La regla que cualquiera haría en una hoja de cálculo: precio por m² típico (mediana) de la zona de ~1 km y el tipo,
-    por los m². Si la zona tiene menos de 5 ventas, se usa la ciudad y el tipo (10 o más), luego el tipo, luego todo."""
-    e = X_ent.assign(ppm=np.asarray(y_ent, float) / X_ent["surface_total"])
-    celda = lambda d: d["lat"].round(2).astype(str) + "_" + d["lon"].round(2).astype(str)
-    e["celda"], x = celda(e), X.assign(celda=celda(X))
-
-    def mediana(claves, minimo):
-        g = e.groupby(claves)["ppm"].agg(["median", "size"])
-        g = g[g["size"] >= minimo]["median"]
-        return x.join(g.rename("m"), on=claves)["m"]
-
-    ppm = mediana(["celda", "property_type"], 5)
-    ppm = ppm.fillna(mediana(["l3", "property_type"], 10))
-    ppm = ppm.fillna(x["property_type"].map(e.groupby("property_type")["ppm"].median())).fillna(e["ppm"].median())
-    return (x["surface_total"] * ppm).to_numpy()
+    por los m² (con respaldo en la ciudad, el tipo y todo; ver zonas.py, que también usa la API para explicar)."""
+    return PrecioPorZona.desde_ventas(X_ent, y_ent).estimar(X)
 
 
 def promedio_por_ciudad(X_ent, y_ent, X):

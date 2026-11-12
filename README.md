@@ -100,7 +100,8 @@ Una API con FastAPI que carga el modelo una vez y responde en milisegundos:
 
 | Ruta | Qué hace |
 |---|---|
-| `POST /estimar` | Los 6 datos del inmueble → estimado, rango (90 %) y avisos cuando la estimación es menos segura |
+| `POST /estimar` | Los 6 datos del inmueble → estimado, rango (90 %), **explicación** y avisos cuando la estimación es menos segura |
+| `POST /curva` | El estimado para áreas de un tercio a tres veces la del inmueble, en el mismo lugar: «¿y si fuera más grande?» |
 | `GET /opciones` | Tipos de inmueble, las 64 ciudades con suficientes ventas (con su centro, para el mapa) y el área permitida |
 | `GET /modelo` | Qué tan confiable es: error, comparación con las reglas simples, precisión por rango de precio y límites |
 | `GET /salud` | Si el servicio está vivo y el modelo cargado |
@@ -110,8 +111,16 @@ curl -X POST http://127.0.0.1:8000/estimar -H "Content-Type: application/json" \
      -d '{"tipo": "Apartamento", "ciudad": "Bogotá D.C", "lat": 4.676, "lon": -74.048, "area_m2": 80, "banos": 2}'
 ```
 ```json
-{"estimado": 601140038, "rango": {"bajo": 352748974, "alto": 1006308423, "confianza": 0.903}, "avisos": []}
+{"estimado": 601140038,
+ "rango": {"bajo": 352748974, "alto": 1006308423, "confianza": 0.903},
+ "explicacion": {"precio_m2_referencia": 6812232, "nivel": "zona", "referencia_de": "la zona (~1 km)",
+                 "ventas_referencia": 362, "precio_referencia": 544978582, "ajuste_modelo_pct": 10.3},
+ "avisos": []}
 ```
+
+**La explicación** parte de la regla simple (precio por m² típico de la zona y el tipo, con 362 ventas detrás) y dice
+cuánto la corrige el modelo. En el sur de Bogotá, por ejemplo, la zona no tiene ventas suficientes y la regla usa el
+promedio de toda la ciudad: el modelo, que ve la ubicación exacta, la corrige un 36 % hacia abajo.
 
 Los datos inválidos (un tipo que no existe, un área fuera de 15–1.000 m², coordenadas fuera de Colombia) se rechazan
 con un mensaje en español.
@@ -132,7 +141,7 @@ python -m venv .venv
 .venv/bin/python scripts/bajar_datos.py    # ~540 MB de Kaggle; necesita un token (ver datos/README.md)
 .venv/bin/python scripts/limpiar.py        # 970.068 anuncios → 128.634 ventas
 .venv/bin/python scripts/entrenar.py       # entrena, mide y guarda modelos/precio_vivienda/ (~1 minuto)
-.venv/bin/python -m pytest                 # 34 pruebas
+.venv/bin/python -m pytest                 # 38 pruebas
 ```
 
 Para estimar desde Python:
@@ -153,6 +162,7 @@ src/precio_vivienda/
   limpieza.py      de los anuncios originales a las ventas útiles
   variables.py     variables derivadas (no usan el precio)
   modelo.py        el pipeline completo
+  zonas.py         precio por m² de referencia por zona (la regla simple y la explicación)
   evaluacion.py    reparto, métricas, reglas simples y rango de predicción
   prediccion.py    estimador con validación de la entrada
 api/               la API con FastAPI

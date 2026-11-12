@@ -3,11 +3,13 @@ import json
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 
 from . import config as C
 from .evaluacion import aplicar_rango
 from .modelo import ENTRADAS
+from .zonas import NIVELES, PrecioPorZona
 
 LIMITES_COLOMBIA = {"lat": (-4.5, 13.5), "lon": (-82.0, -66.5)}     # incluye San Andrés
 
@@ -40,6 +42,8 @@ class Estimador:
         self.modelo = joblib.load(carpeta / "modelo.joblib")             # cargue solo modelos creados por usted
         self.rango = json.loads((carpeta / "rango.json").read_text(encoding="utf-8"))
         self.ficha = json.loads((carpeta / "ficha.json").read_text(encoding="utf-8"))
+        zonas = carpeta / "zonas.json"
+        self.zonas = PrecioPorZona.cargar(zonas) if zonas.exists() else None
 
     def estimar(self, viviendas):
         """viviendas: un diccionario o una lista. Devuelve una lista de {estimado, bajo, alto} en pesos."""
@@ -53,3 +57,19 @@ class Estimador:
         pred = self.modelo.predict(X)
         bajo, alto = aplicar_rango(pred, self.rango)
         return [{"estimado": float(p), "bajo": float(b), "alto": float(a)} for p, b, a in zip(pred, bajo, alto)]
+
+    def explicar(self, vivienda, estimado):
+        """De la regla simple al modelo: precio por m² de referencia, de dónde sale y cuánto ajusta el modelo."""
+        if self.zonas is None:
+            return None
+        ppm, nivel, ventas = self.zonas.consultar(float(vivienda["lat"]), float(vivienda["lon"]), vivienda["l3"], vivienda["property_type"])
+        referencia = ppm * float(vivienda["surface_total"])
+        return {"precio_m2_referencia": ppm, "nivel": nivel, "referencia_de": NIVELES[nivel], "ventas_referencia": ventas,
+                "precio_referencia": referencia, "ajuste_modelo_pct": (estimado / referencia - 1) * 100}
+
+    def curva(self, vivienda, puntos=25):
+        """El estimado (y su rango) para varias áreas en el mismo lugar, con los demás datos iguales: «¿y si fuera más grande?»."""
+        area = float(vivienda["surface_total"])
+        areas = np.unique(np.round(np.r_[np.geomspace(max(C.M2_MIN, area / 3), min(C.M2_MAX, area * 3), puntos), area]))
+        r = self.estimar([{**vivienda, "surface_total": float(a)} for a in areas])
+        return [{"area_m2": float(a), **x} for a, x in zip(areas, r)]
