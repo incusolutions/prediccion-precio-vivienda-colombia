@@ -68,3 +68,42 @@ class PrecioPorZona:
         d = json.loads(ruta.read_text(encoding="utf-8"))
         tupla = lambda t: {k: tuple(v) for k, v in t.items()}
         return cls(tupla(d["zonas"]), tupla(d["ciudades"]), tupla(d["tipos"]), tuple(d["todo"]))
+
+
+# ---------------------------------------------------------------------------------------------- como variable del modelo
+from sklearn.base import BaseEstimator, TransformerMixin          # noqa: E402
+from sklearn.model_selection import KFold                         # noqa: E402
+
+
+class ReferenciaZona(BaseEstimator, TransformerMixin):
+    """Agrega al modelo el precio por m² de referencia (zona y tipo) como variable, SIN fuga de datos:
+    al entrenar, cada venta recibe la referencia calculada con las DEMÁS (por pliegues), para que no vea su propio precio;
+    al predecir se usa la tabla de todas las ventas de entrenamiento.
+    `y_en_log`: el objetivo llega como log1p(precio) (así lo pasa TransformedTargetRegressor)."""
+
+    def __init__(self, pliegues=5, semilla=42, y_en_log=True):
+        self.pliegues, self.semilla, self.y_en_log = pliegues, semilla, y_en_log
+
+    def _precio(self, y):
+        y = np.asarray(y, float)
+        return np.expm1(y) if self.y_en_log else y
+
+    @staticmethod
+    def _agregar(X, ppm):
+        ppm = np.asarray(ppm, float)
+        return X.assign(log_ppm_zona=np.log(ppm), log_precio_zona=np.log(ppm * X["surface_total"].to_numpy(float)))
+
+    def fit(self, X, y):
+        self.tabla_ = PrecioPorZona.desde_ventas(X, self._precio(y))
+        return self
+
+    def transform(self, X):
+        return self._agregar(X, self.tabla_.estimar(X) / X["surface_total"].to_numpy(float))
+
+    def fit_transform(self, X, y=None, **_):
+        self.fit(X, y)
+        precio, ppm = self._precio(y), np.empty(len(X))
+        for entrena, aparte in KFold(self.pliegues, shuffle=True, random_state=self.semilla).split(X):
+            tabla = PrecioPorZona.desde_ventas(X.iloc[entrena], precio[entrena])
+            ppm[aparte] = tabla.estimar(X.iloc[aparte]) / X["surface_total"].iloc[aparte].to_numpy(float)
+        return self._agregar(X, ppm)

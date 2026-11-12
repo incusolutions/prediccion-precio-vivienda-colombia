@@ -109,6 +109,26 @@ entrenamiento. En la prueba el rango contiene el precio real el **90,3 %** de la
 precio). Es ancho (el alto es ~2,5 veces el bajo): es lo que de verdad sabe el modelo sin datos de acabados, piso o
 estrato.
 
+## 10. ¿Y si el modelo recibe el precio por m² de la zona? (`referencia_zona.py`)
+
+Al probar la página en Bucaramanga, una casa de 80 m² salía 32 % más barata que un apartamento igual, cuando las ventas
+de la zona sugieren un 10–20 %. Cerca hay solo 17 casas de ese tamaño, y el modelo completa con casas pequeñas de otras
+ciudades (en el país valen 31 % menos por m² que los apartamentos). Se probó darle al modelo el precio por m² típico de
+la zona y el tipo como variable, calculado sin fuga (cada venta lo recibe calculado con las demás). Validación cruzada:
+
+| | Modelo actual | Con la referencia de zona |
+|---|---|---|
+| Error mediano, todo | **15,25 %** | 16,18 % |
+| Apartamentos | **12,65 %** | 13,42 % |
+| Casas | **19,01 %** | 20,00 % |
+| Casas de 60–100 m² en Bucaramanga (136) | **17,5 %** | 19,5 % |
+| El caso de Cabecera: casa vs. apartamento | −32 % | −11 % |
+
+El ejemplo que motivó la prueba se ve mejor, pero **el modelo empeora en casi todo**, incluidas las casas pequeñas de
+Bucaramanga: el precio por m² de una zona con pocas ventas es ruidoso y el modelo le cree más que a las coordenadas.
+**No se adoptó.** En su lugar, la API **avisa** cuando hay menos de 20 ventas parecidas (mismo tipo, ±30 % de área) a
+menos de 1,5 km, y la página propone el área típica de cada tipo en la zona.
+
 ## Límites
 
 - Precios de **oferta** de 2019–2020, no de cierre ni actuales.
