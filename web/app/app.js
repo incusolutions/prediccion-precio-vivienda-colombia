@@ -121,7 +121,7 @@ function areaEscritaAMano() { estado.areaManual = true; $("nota-area").hidden = 
 let mapa, marca;
 function iniciarMapa() {
   mapa = L.map("mapa", { zoomControl: false }).setView([estado.lat, estado.lon], 13);
-  L.control.zoom({ position: "bottomright" }).addTo(mapa);        // abajo a la izquierda va la tarjeta del título
+  L.control.zoom({ position: "topleft" }).addTo(mapa);            // abajo van las tarjetas y a la derecha el panel del resultado
   // OpenStreetMap (abierto, con atribución); en estilos.css se pasa a gris para que combine con el plano
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>', maxZoom: 19,
@@ -156,11 +156,13 @@ function sinDatos(texto) {
   $("sin-datos").hidden = !texto;
   $("sin-datos").textContent = texto || "";
   $("estimar").classList.toggle("bloqueado", !!texto);
-  $("resultado").classList.toggle("sin-precio", !!texto);
+  $("precio-card").classList.toggle("sin-precio", !!texto);
   if (texto) {                                                 // el precio queda en 0 y no se muestra nada más del resultado anterior
     estado.resultado = null; estado.curva = null;
-    $("resultado").hidden = false;
+    $("resultado").hidden = true;
+    $("precio-card").hidden = false;
     $("precio").innerHTML = "0<small>millones de pesos: sin ventas cerca, no se puede estimar</small>";
+    $("precio").style.fontSize = "";
   }
 }
 
@@ -186,11 +188,25 @@ async function estimar(conCurva) {
   }
 }
 
+// El número del precio es lo más grande de la card: si un precio largo (por ejemplo 12.500) no cabe, se achica hasta que quepa.
+function ajustarPrecio() {
+  const caja = $("precio"), card = $("precio-card");
+  caja.style.fontSize = "";
+  const tope = card.clientWidth - 2 * parseFloat(getComputedStyle(card).paddingLeft);
+  const numeroEl = caja.firstChild;                              // solo el número, sin la frase de abajo
+  if (!numeroEl || tope <= 0) return;
+  const medida = document.createRange(); medida.selectNodeContents(caja); medida.setEnd(numeroEl, numeroEl.length); medida.setStart(numeroEl, 0);
+  const ancho = medida.getBoundingClientRect().width, tamano = parseFloat(getComputedStyle(caja).fontSize);
+  if (ancho > tope) caja.style.fontSize = `${Math.floor(tamano * tope / ancho)}px`;
+}
+
 function mostrarResultado(r) {
   $("resultado").hidden = false;
+  $("precio-card").hidden = false;
   const a = r.ajuste, enHoy = estado.hoy && a;
   $("precio").innerHTML = `${numero((r.estimado * escala()) / 1e6)}<small>millones de pesos, ${enHoy
     ? `llevado a ${a.fecha_indice_texto}` : `precio de oferta de ${a ? a.periodo_datos : "2019 y 2020"}`}</small>`;
+  ajustarPrecio();
   $("nota-ajuste").innerHTML = !a ? "" : enHoy
     ? `El modelo dice <b>${millones(r.estimado, false)}</b> en precios de ${a.periodo_datos}. Desde entonces la vivienda usada subió ${numero(a.variacion_pct, 1)} % según el Banco de la República; descontando la inflación, ${numero(a.variacion_real_pct, 1)} %. Es un ajuste nacional: cada ciudad y cada zona cambió distinto.`
     : `Llevado a ${a.fecha_indice_texto} serían unos <b>${millones(r.estimado * a.factor, false)}</b> (+${numero(a.variacion_pct, 1)} % según el índice de vivienda usada del Banco de la República).`;
@@ -379,6 +395,16 @@ async function iniciar() {
     if (!estado.areaManual) { await proponerArea(); actualizarBanos(); }
     estimar(true);
   });
+  // El detalle del resultado (ajuste a hoy, rango, zona, explicación y curva) no se muestra solo: se abre con «Ver el detalle»
+  // y se cierra con ese mismo botón, con la × o con Escape. (En pantallas angostas va siempre en la franja y estos botones no se ven.)
+  const detalle = (abrir) => {
+    $("resultado").classList.toggle("abierto", abrir);
+    $("ver-detalle").setAttribute("aria-expanded", String(abrir));
+    $("ver-detalle").textContent = abrir ? "Ocultar el detalle ←" : "Ver el detalle →";
+  };
+  $("ver-detalle").addEventListener("click", () => detalle(!$("resultado").classList.contains("abierto")));
+  $("cerrar-detalle").addEventListener("click", () => { detalle(false); $("ver-detalle").focus(); });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("resultado").classList.contains("abierto")) detalle(false); });
   document.querySelectorAll(".epoca button").forEach((b) => b.addEventListener("click", () => {
     estado.hoy = b.dataset.epoca === "hoy";
     document.querySelectorAll(".epoca button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));

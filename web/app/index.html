@@ -26,10 +26,19 @@
   <div class="mapa" id="mapa" role="application" aria-label="Mapa: haga clic para marcar la ubicación del inmueble"></div>
 
   <main class="panel">
+    <div class="tarjetas">
+      <div class="precio-card" id="precio-card" aria-live="polite" hidden><p class="precio"><span id="precio"></span></p>
+        <div class="epoca" role="group" aria-label="En qué precios se muestra">
+          <button type="button" data-epoca="hoy" aria-pressed="true">Precio de hoy</button>
+          <button type="button" data-epoca="modelo" aria-pressed="false">Precio del modelo (2019–2020)</button>
+        </div>
+        <button type="button" class="ver-detalle" id="ver-detalle" aria-expanded="false" aria-controls="resultado">Ver el detalle →</button>
+      </div>
     <header class="encabezado">
       <h1>¿Cuánto vale un inmueble en Colombia?</h1>
       <p class="intro">Marque el lugar en el mapa, diga cómo es y obtenga un precio con su margen de error y la explicación de cómo se calculó. Hecho con 128.634 ventas publicadas en Properati en 2019 y 2020.</p>
     </header>
+    </div>
 
     <form id="formulario" class="formulario" novalidate>
       <fieldset class="campo">
@@ -62,11 +71,7 @@
     </form>
 
     <section class="resultado" id="resultado" aria-live="polite" hidden>
-      <div class="epoca" role="group" aria-label="En qué precios se muestra">
-        <button type="button" data-epoca="hoy" aria-pressed="true">Precio de hoy</button>
-        <button type="button" data-epoca="modelo" aria-pressed="false">Precio del modelo (2019–2020)</button>
-      </div>
-      <p class="precio"><span id="precio"></span></p>
+      <button type="button" class="cerrar-detalle" id="cerrar-detalle" aria-label="Cerrar el detalle">×</button>
       <p class="nota-ajuste" id="nota-ajuste"></p>
       <svg class="cota" id="cota" viewBox="0 0 400 92" role="img" aria-labelledby="cota-titulo"><title id="cota-titulo">Rango del precio</title></svg>
       <p class="confianza" id="confianza"></p>
