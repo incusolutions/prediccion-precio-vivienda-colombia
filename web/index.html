@@ -95,6 +95,12 @@
     <div class="comparacion" id="comparacion"></div>
     <p class="nota">Error mediano: la mitad de las estimaciones se equivoca menos que eso. Más corta la línea, mejor.</p>
 
+    <div class="pesa">
+      <h3>Qué pesa más en el precio</h3>
+      <div class="comparacion" id="importancia"></div>
+      <p class="nota">Se mide desordenando un dato a la vez en las ventas de prueba y viendo cuánto empeora el modelo: si el error se dispara, ese dato pesa mucho. Explica cómo piensa el modelo en general, no una casa en particular.</p>
+    </div>
+
     <div class="columnas">
       <div>
         <h3>Precisión según el precio</h3>
@@ -104,6 +110,12 @@
         <h3>Lo que el modelo no sabe</h3>
         <ul class="limites" id="limites"></ul>
       </div>
+    </div>
+
+    <div class="como">
+      <h3>Cómo se hizo</h3>
+      <ol class="pasos" id="pasos"></ol>
+      <p class="repo" id="repo" hidden><a id="repo-enlace" href="#">Ver el código y los experimentos en GitHub</a></p>
     </div>
 
     <footer class="pie">

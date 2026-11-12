@@ -80,3 +80,28 @@ def aplicar_rango(pred, rango):
     bajo = np.array([p * q[b][0] for p, b in zip(pred, bandas)])
     alto = np.array([p * q[b][1] for p, b in zip(pred, bandas)])
     return bajo, alto
+
+
+# ---------------------------------------------------------------------------------------------- qué pesa más
+GRUPOS = {"Área": ["surface_total"], "Ubicación exacta": ["lat", "lon"], "Ciudad": ["l3"], "Baños": ["bathrooms"],
+          "Tipo de inmueble": ["property_type"]}
+
+
+def importancia(modelo, X, y, repeticiones=3, semilla=C.SEMILLA):
+    """Cuánto empeora el modelo si se desordena cada dato (por permutación): mientras más empeora, más pesa ese dato.
+    La latitud y la longitud se desordenan juntas (son una sola cosa: la ubicación)."""
+    azar = np.random.default_rng(semilla)
+    y = np.asarray(y, float)
+    base = metricas(modelo.predict(X), y)
+    filas = []
+    for nombre, columnas in GRUPOS.items():
+        mae, pct = [], []
+        for _ in range(repeticiones):
+            desordenado = X.copy()
+            desordenado[columnas] = X[columnas].to_numpy()[azar.permutation(len(X))]
+            m = metricas(modelo.predict(desordenado), y)
+            mae.append(m["mae"] - base["mae"])
+            pct.append(m["error_pct_mediano"] - base["error_pct_mediano"])
+        filas.append({"variable": nombre, "columnas": columnas, "aumento_error_medio": float(np.mean(mae)),
+                      "aumento_error_pct_mediano": float(np.mean(pct))})
+    return sorted(filas, key=lambda f: -f["aumento_error_medio"])

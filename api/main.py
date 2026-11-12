@@ -212,6 +212,9 @@ def modelo():
                              "dentro_20_pct": round(m["dentro_20"] * 100, 1)} for nombre, m in f["comparacion_prueba"].items()],
             "error_por_rango_de_precio": f.get("por_rango_pct_mediano"), "cobertura_rango": f.get("cobertura_rango"),
             "ajuste": estado["estimador"].ajuste,
+            "importancia": [{"variable": i["variable"], "aumento_error_pct_mediano": round(i["aumento_error_pct_mediano"], 1),
+                             "aumento_error_medio_millones": round(i["aumento_error_medio"] / 1e6, 1)} for i in f.get("importancia") or []],
+            "embudo": f.get("embudo"),
             "limites": LIMITES}
 
 

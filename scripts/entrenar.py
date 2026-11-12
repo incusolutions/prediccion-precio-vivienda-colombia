@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from precio_vivienda import config as C                                                   # noqa: E402
 from precio_vivienda.ajuste import calcular as calcular_ajuste                             # noqa: E402
-from precio_vivienda.evaluacion import (aplicar_rango, metricas, pliegues, por_rango, promedio_por_ciudad,  # noqa: E402
+from precio_vivienda.evaluacion import (aplicar_rango, importancia, metricas, pliegues, por_rango, promedio_por_ciudad,  # noqa: E402
                                         promedio_por_zona, rango_desde_validacion, separar)
 from precio_vivienda.modelo import ENTRADAS, construir                                    # noqa: E402
 from precio_vivienda.zonas import PrecioPorZona                                           # noqa: E402
@@ -66,6 +66,12 @@ if __name__ == "__main__":
     print("\nError mediano por rango de precio real:\n" + rangos.round(1).to_string())
     print(f"\nRango de predicción (5 %–95 %): contiene el precio real en el {rango['cobertura_en_prueba'] * 100:.1f} % de la prueba")
 
+    print("\nQué pesa más (cuánto empeora el error mediano al desordenar cada dato, en la prueba):", flush=True)
+    pesos = importancia(modelo, X_prueba, y_prueba)
+    for f in pesos:
+        print(f"  {f['variable']:18s} +{f['aumento_error_pct_mediano']:5.1f} puntos | +{f['aumento_error_medio'] / 1e6:6.1f} M de error medio")
+    embudo = C.DATOS / "embudo.json"
+
     C.MODELO.mkdir(parents=True, exist_ok=True)
     joblib.dump(modelo, C.MODELO / "modelo.joblib", compress=3)
     (C.MODELO / "rango.json").write_text(json.dumps(rango, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -91,7 +97,8 @@ if __name__ == "__main__":
                                              "fuente": "Properati Data vía Kaggle (" + C.DATASET_KAGGLE + "), anuncios 2019-2020"},
              "validacion_cruzada": validacion, "prueba": prueba, "comparacion_prueba": reglas,
              "por_rango_pct_mediano": rangos["error_pct_mediano"].round(2).to_dict(),
-             "cobertura_rango": rango["cobertura_en_prueba"], "semilla": C.SEMILLA,
+             "cobertura_rango": rango["cobertura_en_prueba"], "semilla": C.SEMILLA, "importancia": pesos,
+             "embudo": json.loads(embudo.read_text(encoding="utf-8")) if embudo.exists() else None,
              "versiones": {"python": platform.python_version(), "scikit-learn": sklearn.__version__, "pandas": pd.__version__},
              "creado": datetime.now().isoformat(timespec="seconds"),
              "aviso": "Precios de OFERTA de 2019-2020, no de venta ni actuales. Cargue con joblib solo modelos creados por usted."}

@@ -3,7 +3,9 @@ import numpy as np
 import pandas as pd
 
 from datos_prueba import ventas
-from precio_vivienda.evaluacion import (aplicar_rango, banda, metricas, promedio_por_zona, rango_desde_validacion, separar)
+from precio_vivienda.evaluacion import (aplicar_rango, banda, importancia, metricas, promedio_por_zona, rango_desde_validacion,
+                                        separar)
+from precio_vivienda.modelo import construir
 
 
 def test_la_prueba_es_el_25_por_ciento_y_no_se_mezcla():
@@ -36,3 +38,11 @@ def test_rango_cubre_cerca_del_90_y_queda_alrededor_de_la_estimacion():
     assert (bajo < pred).all() and (pred < alto).all()
     assert 0.88 < ((real >= bajo) & (real <= alto)).mean() < 0.92
     assert [b["banda"] for b in rango["bandas"]] == list(dict.fromkeys(banda(np.sort(pred))))
+
+
+def test_importancia_desordena_cada_dato_y_lo_ordena_de_mas_a_menos():
+    X_ent, X_prueba, y_ent, y_prueba = separar(ventas(600))
+    pesos = importancia(construir(arboles=20).fit(X_ent, y_ent), X_prueba, y_prueba, repeticiones=2)
+    aumentos = [p["aumento_error_medio"] for p in pesos]
+    assert aumentos == sorted(aumentos, reverse=True) and pesos[0]["variable"] == "Área"
+    assert next(p for p in pesos if p["variable"] == "Ubicación exacta")["columnas"] == ["lat", "lon"]   # juntas

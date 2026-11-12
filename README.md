@@ -63,6 +63,14 @@ se miden por terreno y no encajan; las «casas» de más de 1.000 m² casi siemp
 El modelo pide **6 datos**: tipo de inmueble, ciudad, latitud y longitud, área y baños. Se probó con barrio y número de
 habitaciones: faltaban en hasta el 61 % de los anuncios y casi no aportaban, así que la app es más simple sin ellos.
 
+### Qué pesa más
+
+Desordenando un dato a la vez en las ventas de prueba y midiendo cuánto sube el error mediano:
+
+| Área | Ubicación exacta | Baños | Ciudad | Tipo |
+|---:|---:|---:|---:|---:|
+| +28,6 puntos | +16,5 | +6,9 | +5,7 | +2,9 |
+
 ### 3. Modelo
 
 Un **bosque aleatorio** (50 árboles) dentro de un `Pipeline` de scikit-learn: variables derivadas (coordenadas rotadas,
@@ -153,8 +161,9 @@ La misma API sirve una página (carpeta [`web/`](web/)) en `http://127.0.0.1:800
 - **«Cómo se llegó a este precio»** cuenta en dos pasos la explicación de la API.
 - **«¿Y si fuera más grande o más pequeño?»**: al mover el área se recalcula al instante, y una curva muestra el precio
   para otras áreas en el mismo lugar. Sale en escalones, como aprende un bosque aleatorio, y así se muestra.
-- **«¿Qué tan confiable es?»**: la comparación con las reglas simples, la precisión por rango de precio y los límites,
-  todo leído de la API (la página no tiene cifras escritas a mano).
+- **«¿Qué tan confiable es?»**: la comparación con las reglas simples, **qué pesa más en el precio** (importancia por
+  permutación del modelo actual, en palabras), la precisión por rango de precio, los límites y **cómo se hizo**, del
+  anuncio crudo al precio de hoy. Todo se lee de la API: la página no tiene cifras escritas a mano.
 
 HTML, CSS y JavaScript sin frameworks; la tipografía es Archivo (Google Fonts) y el mapa usa Leaflet.
 
@@ -174,7 +183,7 @@ python -m venv .venv
 .venv/bin/python scripts/bajar_datos.py    # ~540 MB de Kaggle; necesita un token (ver datos/README.md)
 .venv/bin/python scripts/limpiar.py        # 970.068 anuncios → 128.634 ventas
 .venv/bin/python scripts/entrenar.py       # entrena, mide y guarda modelos/precio_vivienda/ (~1 minuto)
-.venv/bin/python -m pytest                 # 46 pruebas
+.venv/bin/python -m pytest                 # 48 pruebas
 ```
 
 Para estimar desde Python:

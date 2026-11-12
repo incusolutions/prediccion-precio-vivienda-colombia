@@ -2,6 +2,7 @@
 
 Uso:  python scripts/limpiar.py
 """
+import json
 import sys
 from pathlib import Path
 
@@ -15,6 +16,8 @@ if __name__ == "__main__":
         sys.exit(f"Falta {C.ORIGINAL}: corra primero python scripts/bajar_datos.py")
     limpios, embudo = limpiar(leer_original())
     limpios.to_csv(C.LIMPIOS, index=False)
+    (C.DATOS / "embudo.json").write_text(json.dumps([{"paso": p, "filas": n} for p, n in embudo], ensure_ascii=False, indent=1),
+                                         encoding="utf-8")                                 # para la página («cómo se hizo»)
     inicio = embudo[0][1]
     for paso, filas in embudo:
         print(f"  {filas:>9,}  ({filas / inicio * 100:5.1f} %)  {paso}")

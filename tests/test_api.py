@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sklearn.model_selection import cross_val_predict
 
 from datos_prueba import ventas
-from precio_vivienda.evaluacion import metricas, pliegues, rango_desde_validacion, separar
+from precio_vivienda.evaluacion import importancia, metricas, pliegues, rango_desde_validacion, separar
 from precio_vivienda.modelo import construir
 from precio_vivienda.zonas import PrecioPorZona
 
@@ -25,7 +25,9 @@ def cliente(tmp_path_factory):
     joblib.dump(modelo, carpeta / "modelo.joblib")
     m = metricas(modelo.predict(X_prueba), y_prueba)
     ficha = {"modelo": "prueba", "datos": {"ventas": 600}, "prueba": m, "comparacion_prueba": {"Modelo": m},
-             "por_rango_pct_mediano": {}, "cobertura_rango": 0.9}
+             "por_rango_pct_mediano": {}, "cobertura_rango": 0.9,
+             "importancia": importancia(modelo, X_prueba, y_prueba, repeticiones=1),
+             "embudo": [{"paso": "Anuncios originales", "filas": 1000}, {"paso": "Con coordenadas", "filas": 600}]}
     (carpeta / "rango.json").write_text(json.dumps(rango), encoding="utf-8")
     (carpeta / "ajuste.json").write_text(json.dumps({"factor": 1.5, "variacion_pct": 50.0, "variacion_real_pct": 1.0,
                                                      "fecha_indice": "2026-06-30", "fecha_indice_texto": "junio de 2026",
@@ -135,3 +137,11 @@ def test_envia_el_precio_del_modelo_y_el_de_hoy(cliente):
     assert abs(d["hoy"]["estimado"] - d["estimado"] * 1.5) <= 1 and abs(d["hoy"]["alto"] - d["rango"]["alto"] * 1.5) <= 1
     assert d["ajuste"]["fecha_indice_texto"] == "junio de 2026"
     assert cliente.get("/modelo").json()["ajuste"]["factor"] == 1.5
+
+
+def test_modelo_dice_que_pesa_mas_y_como_se_hizo(cliente):
+    m = cliente.get("/modelo").json()
+    nombres = [i["variable"] for i in m["importancia"]]
+    assert set(nombres) == {"Área", "Ubicación exacta", "Ciudad", "Baños", "Tipo de inmueble"}
+    assert nombres[0] == "Área"                                   # en los datos inventados el precio sale sobre todo del área
+    assert [e["filas"] for e in m["embudo"]] == [1000, 600]
