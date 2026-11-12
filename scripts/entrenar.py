@@ -1,4 +1,4 @@
-"""Entrena el modelo, lo mide y lo guarda en modelos/precio_vivienda/ (modelo.joblib, rango.json, ficha.json).
+"""Entrena el modelo, lo mide y lo guarda en modelos/precio_vivienda/ (modelo.joblib, rango.json, ficha.json, ciudades.json).
 
 Pasos:
   1. aparta la prueba (25 %) al inicio;
@@ -66,6 +66,12 @@ if __name__ == "__main__":
     C.MODELO.mkdir(parents=True, exist_ok=True)
     joblib.dump(modelo, C.MODELO / "modelo.joblib", compress=3)
     (C.MODELO / "rango.json").write_text(json.dumps(rango, indent=2, ensure_ascii=False), encoding="utf-8")
+    # Ciudades con suficientes ventas (las demás el modelo las agrupa): para el formulario y para centrar el mapa
+    conteo = X_ent.groupby("l3").agg(ventas=("l3", "size"), lat=("lat", "median"), lon=("lon", "median"))
+    conteo = conteo[conteo["ventas"] >= C.MIN_FRECUENCIA].sort_values("ventas", ascending=False)
+    ciudades = [{"ciudad": c, "ventas": int(f.ventas), "lat": round(float(f.lat), 4), "lon": round(float(f.lon), 4)}
+                for c, f in conteo.iterrows()]
+    (C.MODELO / "ciudades.json").write_text(json.dumps(ciudades, indent=2, ensure_ascii=False), encoding="utf-8")
     ficha = {"modelo": f"Bosque aleatorio ({C.ARBOLES} árboles, hoja mínima {C.HOJA}) sobre el logaritmo del precio",
              "entradas": ENTRADAS, "datos": {"ventas": len(df), "entrenamiento": len(X_ent), "prueba": len(X_prueba),
                                              "fuente": "Properati Data vía Kaggle (" + C.DATASET_KAGGLE + "), anuncios 2019-2020"},
@@ -76,4 +82,5 @@ if __name__ == "__main__":
              "creado": datetime.now().isoformat(timespec="seconds"),
              "aviso": "Precios de OFERTA de 2019-2020, no de venta ni actuales. Cargue con joblib solo modelos creados por usted."}
     (C.MODELO / "ficha.json").write_text(json.dumps(ficha, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"\nGuardado en {C.MODELO}: modelo.joblib ({(C.MODELO / 'modelo.joblib').stat().st_size / 1e6:.0f} MB), rango.json, ficha.json")
+    print(f"\nGuardado en {C.MODELO}: modelo.joblib ({(C.MODELO / 'modelo.joblib').stat().st_size / 1e6:.0f} MB), rango.json, "
+          f"ficha.json, ciudades.json ({len(ciudades)} ciudades)")

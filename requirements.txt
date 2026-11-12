@@ -5,5 +5,10 @@ scikit-learn==1.9.1
 joblib==1.6.0
 kagglehub==1.0.3
 
+# API
+fastapi==0.162.5
+uvicorn==0.54.0
+
 # Pruebas
-pytest
+pytest==9.2.0
+httpx==0.28.1

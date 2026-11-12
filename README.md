@@ -90,9 +90,34 @@ Todo lo que se probó, con sus números, está en [`experimentos/RESULTADOS.md`]
 - Los inmuebles de **más de 1.500 millones** se estiman peor (24 % de error mediano): son pocos y muy distintos entre sí.
 - Una sola fuente de datos: no se ha comparado con otras.
 
+## API
+
+Una API con FastAPI que carga el modelo una vez y responde en milisegundos:
+
+```bash
+.venv/bin/uvicorn api.main:app --reload       # documentación interactiva en http://127.0.0.1:8000/docs
+```
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /estimar` | Los 6 datos del inmueble → estimado, rango (90 %) y avisos cuando la estimación es menos segura |
+| `GET /opciones` | Tipos de inmueble, las 64 ciudades con suficientes ventas (con su centro, para el mapa) y el área permitida |
+| `GET /modelo` | Qué tan confiable es: error, comparación con las reglas simples, precisión por rango de precio y límites |
+| `GET /salud` | Si el servicio está vivo y el modelo cargado |
+
+```bash
+curl -X POST http://127.0.0.1:8000/estimar -H "Content-Type: application/json" \
+     -d '{"tipo": "Apartamento", "ciudad": "Bogotá D.C", "lat": 4.676, "lon": -74.048, "area_m2": 80, "banos": 2}'
+```
+```json
+{"estimado": 601140038, "rango": {"bajo": 352748974, "alto": 1006308423, "confianza": 0.903}, "avisos": []}
+```
+
+Los datos inválidos (un tipo que no existe, un área fuera de 15–1.000 m², coordenadas fuera de Colombia) se rechazan
+con un mensaje en español.
+
 ## Próximamente
 
-- API con FastAPI que recibe las 6 entradas y devuelve el estimado y su rango.
 - Imagen de Docker.
 - Página web con mapa.
 
@@ -107,7 +132,7 @@ python -m venv .venv
 .venv/bin/python scripts/bajar_datos.py    # ~540 MB de Kaggle; necesita un token (ver datos/README.md)
 .venv/bin/python scripts/limpiar.py        # 970.068 anuncios → 128.634 ventas
 .venv/bin/python scripts/entrenar.py       # entrena, mide y guarda modelos/precio_vivienda/ (~1 minuto)
-.venv/bin/python -m pytest                 # 26 pruebas
+.venv/bin/python -m pytest                 # 34 pruebas
 ```
 
 Para estimar desde Python:
@@ -130,6 +155,7 @@ src/precio_vivienda/
   modelo.py        el pipeline completo
   evaluacion.py    reparto, métricas, reglas simples y rango de predicción
   prediccion.py    estimador con validación de la entrada
+api/               la API con FastAPI
 scripts/           bajar datos, limpiar y entrenar
 experimentos/      resultados de todo lo probado y comparación de modelos
 notebooks/         exploración de los datos

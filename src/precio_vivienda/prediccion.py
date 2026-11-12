@@ -20,12 +20,12 @@ def validar(vivienda):
     if faltan:
         return [f"Falta: {', '.join(faltan)}"]
     if vivienda["property_type"] not in C.TIPOS:
-        errores.append(f"Tipo de inmueble no válido: use uno de {C.TIPOS}")
+        errores.append(f"Tipo de inmueble no válido: use uno de estos: {', '.join(C.TIPOS)}")
     if not C.M2_MIN <= float(vivienda["surface_total"]) <= C.M2_MAX:
-        errores.append(f"El área debe estar entre {C.M2_MIN} y {C.M2_MAX:,} m² (el rango con el que se entrenó)")
+        errores.append(f"El área debe estar entre {C.M2_MIN} y {C.M2_MAX:,} m² (el rango con el que se entrenó)".replace(",", "."))
     for eje, (lo, hi) in LIMITES_COLOMBIA.items():
         if not lo <= float(vivienda[eje]) <= hi:
-            errores.append(f"La coordenada {eje} está fuera de Colombia")
+            errores.append(f"La {'latitud' if eje == 'lat' else 'longitud'} está fuera de Colombia")
     banos = vivienda.get("bathrooms")
     if banos not in (None, "") and not 0 <= float(banos) <= 20:
         errores.append("El número de baños debe estar entre 0 y 20")
