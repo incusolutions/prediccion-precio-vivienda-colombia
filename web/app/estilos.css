@@ -1,39 +1,10 @@
-/* Tema: plano de arquitectura y de catastro. Una sola familia (Archivo) con su eje de ancho:
-   expandida para precios y títulos (rótulo de plano), normal para leer. Un único acento: el amarillo del estimado. */
-:root {
-  color-scheme: light;
-  --papel: #eef0ec;
-  --papel-alto: #f7f8f5;
-  --tinta: #1f2a33;
-  --tinta-suave: #55626c;
-  --cota: #2f5d8c;
-  --cota-tenue: #2f5d8c22;
-  --linea: #c9cfc8;
-  --amarillo: #f2b705;
-  --verde: #3e6b48;
-  --error: #b3261e;
-  --ancho-panel: 460px;
-}
-
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0; background: var(--papel); color: var(--tinta);
-  font-family: "Archivo", system-ui, sans-serif; font-size: 16px; line-height: 1.55; font-stretch: 100%;
-}
-h1, h2, h3 { font-stretch: 125%; line-height: 1.1; margin: 0; }
-h1 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 750; letter-spacing: -0.01em; }
-h2 { font-size: 19px; font-weight: 700; }
-h3 { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
-p { margin: 0; }
-a { color: var(--cota); text-underline-offset: 3px; }
-:focus-visible { outline: 2px solid var(--cota); outline-offset: 2px; }
-
+/* La app (mapa, formulario y resultado). Los colores, la letra y las cotas están en ../comun.css. */
 /* ---------- distribución: el mapa manda ---------- */
 .app { display: grid; grid-template-columns: minmax(0, 1fr) var(--ancho-panel); min-height: 100vh; }
 .mapa { position: sticky; top: 0; height: 100vh; border-right: 1px solid var(--linea); background: #dfe3dc; }
 .panel { padding: 36px 32px 48px; display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 .intro { color: var(--tinta-suave); max-width: 62ch; margin-top: 12px; }
+.volver { font-size: 14px; margin-bottom: 14px; }
 
 /* ---------- formulario ---------- */
 .formulario { display: flex; flex-direction: column; gap: 18px; }
@@ -96,34 +67,6 @@ input[type="range"] { width: 100%; accent-color: var(--tinta); }
 .curva { width: 100%; height: auto; touch-action: pan-y; }
 .nota { font-size: 13.5px; color: var(--tinta-suave); max-width: 66ch; }
 
-/* ---------- ¿qué tan confiable es? ---------- */
-.confiable { background: var(--papel-alto); border-top: 1px solid var(--linea); }
-.confiable-contenido { max-width: 920px; margin: 0 auto; padding: 64px 32px 48px; display: flex; flex-direction: column; gap: 22px; }
-.confiable h2 { font-size: clamp(24px, 3vw, 32px); }
-.comparacion { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
-.metodo { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 4px 20px; align-items: center; }
-.metodo .nombre { font-size: 15px; }
-.metodo svg { width: 100%; max-width: 560px; height: auto; overflow: visible; }
-.metodo.modelo .nombre { font-weight: 700; }
-.columnas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; margin-top: 18px; }
-.tabla { width: 100%; border-collapse: collapse; font-size: 15px; }
-.tabla th { text-align: left; font-weight: 600; color: var(--tinta-suave); border-bottom: 1px solid var(--tinta); padding: 6px 0; }
-.tabla td { border-bottom: 1px solid var(--linea); padding: 7px 0; }
-.tabla td:last-child, .tabla th:last-child { text-align: right; }
-.limites { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
-.pesa, .como { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
-.pesa .nombre { font-size: 15px; }
-.pasos { list-style: none; margin: 6px 0 0; padding: 0; max-width: 680px; }
-.pasos li { position: relative; padding: 0 0 18px 28px; font-size: 15px; }
-.pasos li::before { content: ""; position: absolute; left: 4px; top: 7px; width: 9px; height: 9px; transform: rotate(45deg);
-  background: var(--papel-alto); border: 1.6px solid var(--cota); }
-.pasos li::after { content: ""; position: absolute; left: 9px; top: 19px; bottom: 2px; border-left: 1.2px solid var(--cota); }
-.pasos li:last-child::after { display: none; }
-.pasos li:last-child::before { background: var(--amarillo); border-color: var(--tinta); }
-.pasos b { font-weight: 700; }
-.repo { font-size: 15px; font-weight: 600; }
-.pie { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--linea); font-size: 14px; color: var(--tinta-suave); }
-
 /* ---------- mapa ---------- */
 .leaflet-container { font-family: "Archivo", sans-serif; }
 .leaflet-tile-pane { filter: grayscale(1) contrast(.88) brightness(1.06); }   /* el mapa en tinta de plano */
@@ -143,8 +86,5 @@ input[type="range"] { width: 100%; accent-color: var(--tinta); }
   .app { grid-template-columns: minmax(0, 1fr); }
   .mapa { position: relative; height: 46vh; border-right: 0; border-bottom: 1px solid var(--linea); }
   .panel { padding: 24px 16px 40px; }
-  .confiable-contenido { padding: 44px 16px 36px; }
-  .columnas { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .metodo { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 420px) { .fila { grid-template-columns: minmax(0, 1fr); } }

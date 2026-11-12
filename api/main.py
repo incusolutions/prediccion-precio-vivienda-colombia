@@ -55,6 +55,7 @@ async def ciclo_de_vida(_app):
 
 
 app = FastAPI(title="Precio de vivienda en Colombia", version="1.0.0", lifespan=ciclo_de_vida,
+              docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None,
               description="Estima el precio de venta de apartamentos, casas, oficinas y locales en Colombia, con un rango "
                           "que contiene el precio real 9 de cada 10 veces. Entrenado con 128.634 ventas de Properati (2019-2020).")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
@@ -144,7 +145,7 @@ async def datos_invalidos(_request: Request, error: RequestValidationError):
 
 
 # ---------------------------------------------------------------------------------------------- rutas
-@app.post("/estimar", response_model=Estimacion, summary="Estimar el precio de un inmueble")
+@app.post("/api/estimar", response_model=Estimacion, summary="Estimar el precio de un inmueble")
 def estimar(inmueble: Inmueble):
     entrada = {"property_type": inmueble.tipo, "l3": inmueble.ciudad, "lat": inmueble.lat, "lon": inmueble.lon,
                "surface_total": inmueble.area_m2, "bathrooms": inmueble.banos}
@@ -189,7 +190,7 @@ class PuntoCurva(BaseModel):
     alto: int
 
 
-@app.post("/curva", response_model=list[PuntoCurva], summary="El estimado para varias áreas en el mismo lugar")
+@app.post("/api/curva", response_model=list[PuntoCurva], summary="El estimado para varias áreas en el mismo lugar")
 def curva(inmueble: Inmueble):
     """Con los demás datos iguales (tipo, ubicación y baños), el precio para áreas de un tercio a tres veces la del inmueble
     (dentro de 15–1.000 m²). Muestra que el precio no crece en línea recta con los m²."""
@@ -202,7 +203,7 @@ def curva(inmueble: Inmueble):
     return [PuntoCurva(area_m2=p["area_m2"], estimado=round(p["estimado"]), bajo=round(p["bajo"]), alto=round(p["alto"])) for p in puntos]
 
 
-@app.get("/zona", response_model=Zona | None, summary="Ventas de un tipo cerca de un punto y su área típica")
+@app.get("/api/zona", response_model=Zona | None, summary="Ventas de un tipo cerca de un punto y su área típica")
 def zona(lat: float, lon: float, tipo: str):
     """Para proponer el área en la página: si hay 5 o más ventas de ese tipo a menos de 1,5 km, su área mediana."""
     if tipo not in C.TIPOS:
@@ -211,14 +212,14 @@ def zona(lat: float, lon: float, tipo: str):
     return Zona(**z) if z else None
 
 
-@app.get("/opciones", summary="Tipos de inmueble, ciudades y área permitida")
+@app.get("/api/opciones", summary="Tipos de inmueble, ciudades y área permitida")
 def opciones():
     return {"tipos": C.TIPOS, "ciudades": estado["ciudades"], "area_m2": {"minima": C.M2_MIN, "maxima": C.M2_MAX},
             "banos_comunes": {t: [{"desde": f["desde"], "hasta": f["hasta"], "maximo": f["maximo"]} for f in filas]
                               for t, filas in (estado["estimador"].banos_comunes or {}).items()}}
 
 
-@app.get("/modelo", summary="Qué tan confiable es el modelo")
+@app.get("/api/modelo", summary="Qué tan confiable es el modelo")
 def modelo():
     f = estado["estimador"].ficha
     p = f["prueba"]
@@ -235,7 +236,7 @@ def modelo():
             "limites": LIMITES}
 
 
-@app.get("/salud", summary="Estado del servicio")
+@app.get("/api/salud", summary="Estado del servicio")
 def salud():
     return {"estado": "ok", "modelo_cargado": "estimador" in estado}
 

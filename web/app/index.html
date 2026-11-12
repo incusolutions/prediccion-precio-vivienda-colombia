@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precio de vivienda en Colombia</title>
+<meta name="description" content="Estime el precio de un apartamento, casa, oficina o local en Colombia, con su margen de error y la explicación de cómo se llegó a él.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="../comun.css">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+
+<div class="app">
+  <div class="mapa" id="mapa" role="application" aria-label="Mapa: haga clic para marcar la ubicación del inmueble"></div>
+
+  <main class="panel">
+    <header class="encabezado">
+      <h1>¿Cuánto vale un inmueble en Colombia?</h1>
+      <p class="volver"><a href="../">Sobre el proyecto: cómo se hizo y qué tan confiable es</a></p>
+      <p class="intro">Marque el lugar en el mapa, diga cómo es y obtenga un precio con su margen de error y la explicación de cómo se calculó. Hecho con 128.634 ventas publicadas en Properati en 2019 y 2020.</p>
+    </header>
+
+    <form id="formulario" class="formulario" novalidate>
+      <fieldset class="campo">
+        <legend>Tipo de inmueble</legend>
+        <div class="opciones" id="tipos"></div>
+      </fieldset>
+
+      <div class="fila">
+        <label class="campo">
+          <span class="etiqueta">Ciudad</span>
+          <select id="ciudad"></select>
+        </label>
+        <label class="campo campo-area">
+          <span class="etiqueta">Área</span>
+          <span class="con-unidad"><input id="area" type="number" min="15" max="1000" step="1" value="80" inputmode="numeric"><span>m²</span></span>
+        </label>
+      </div>
+
+      <fieldset class="campo">
+        <legend>Baños</legend>
+        <div class="opciones" id="banos"></div>
+      </fieldset>
+      <p class="nota-area" id="nota-banos" hidden></p>
+
+      <p class="ubicacion" id="ubicacion"></p>
+      <p class="nota-area" id="nota-area" hidden></p>
+      <button type="submit" class="boton" id="estimar">Estimar precio</button>
+      <p class="error" id="error" role="alert" hidden></p>
+    </form>
+
+    <section class="resultado" id="resultado" aria-live="polite" hidden>
+      <div class="epoca" role="group" aria-label="En qué precios se muestra">
+        <button type="button" data-epoca="hoy" aria-pressed="true">Precio de hoy</button>
+        <button type="button" data-epoca="modelo" aria-pressed="false">Precio del modelo (2019–2020)</button>
+      </div>
+      <p class="precio"><span id="precio"></span></p>
+      <p class="nota-ajuste" id="nota-ajuste"></p>
+      <svg class="cota" id="cota" viewBox="0 0 400 92" role="img" aria-labelledby="cota-titulo"><title id="cota-titulo">Rango del precio</title></svg>
+      <p class="confianza" id="confianza"></p>
+      <ul class="avisos" id="avisos"></ul>
+
+      <div class="zona" id="zona" hidden>
+        <h2>Lo que hay en la zona</h2>
+        <p id="zona-propio"></p>
+        <p id="zona-parecidas"></p>
+        <ul class="zona-otros" id="zona-otros"></ul>
+      </div>
+
+      <div class="explicacion" id="explicacion">
+        <h2>Cómo se llegó a este precio</h2>
+        <p id="paso-regla"></p>
+        <p id="paso-modelo"></p>
+      </div>
+
+      <div class="ysi">
+        <h2>¿Y si fuera más grande o más pequeño?</h2>
+        <label class="deslizador">
+          <span class="etiqueta">Área</span>
+          <input id="area-rango" type="range" min="15" max="1000" step="1" value="80">
+          <output id="area-valor">80 m²</output>
+        </label>
+        <svg class="curva" id="curva" viewBox="0 0 400 230" role="img" aria-labelledby="curva-titulo"><title id="curva-titulo">Precio estimado según el área</title></svg>
+        <p class="nota">La curva sale en escalones: el modelo aprende por tramos, no con una fórmula. Donde hay pocas ventas de ese tamaño, salta más. Los demás datos (lugar, tipo y baños) quedan igual.</p>
+      </div>
+    </section>
+
+    <footer class="pie">
+      <p>Datos de <a href="https://www.properati.com.co">Properati Data</a>. <a href="../">Cómo se hizo y qué tan confiable es</a> · <a href="../api/docs">Documentación de la API</a></p>
+    </footer>
+  </main>
+</div>
+
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -119,20 +119,20 @@ Todo lo que se probó, con sus números, está en [`experimentos/RESULTADOS.md`]
 Una API con FastAPI que carga el modelo una vez y responde en milisegundos:
 
 ```bash
-.venv/bin/uvicorn api.main:app --reload       # documentación interactiva en http://127.0.0.1:8000/docs
+.venv/bin/uvicorn api.main:app --reload       # documentación interactiva en http://127.0.0.1:8000/api/docs
 ```
 
 | Ruta | Qué hace |
 |---|---|
-| `POST /estimar` | Los 6 datos del inmueble → estimado, rango (90 %), **explicación** y avisos cuando la estimación es menos segura |
-| `POST /curva` | El estimado para áreas de un tercio a tres veces la del inmueble, en el mismo lugar: «¿y si fuera más grande?» |
-| `GET /zona` | Lo que hay a menos de 1,5 km: ventas de cada tipo, área y precio por m² típicos (la página propone el área con esto) |
-| `GET /opciones` | Tipos de inmueble, las 64 ciudades con suficientes ventas (con su centro, para el mapa) y el área permitida |
-| `GET /modelo` | Qué tan confiable es: error, comparación con las reglas simples, precisión por rango de precio y límites |
-| `GET /salud` | Si el servicio está vivo y el modelo cargado |
+| `POST /api/estimar` | Los 6 datos del inmueble → estimado, rango (90 %), **explicación** y avisos cuando la estimación es menos segura |
+| `POST /api/curva` | El estimado para áreas de un tercio a tres veces la del inmueble, en el mismo lugar: «¿y si fuera más grande?» |
+| `GET /api/zona` | Lo que hay a menos de 1,5 km: ventas de cada tipo, área y precio por m² típicos (la página propone el área con esto) |
+| `GET /api/opciones` | Tipos de inmueble, las 64 ciudades con suficientes ventas (con su centro, para el mapa) y el área permitida |
+| `GET /api/modelo` | Qué tan confiable es: error, comparación con las reglas simples, precisión por rango de precio y límites |
+| `GET /api/salud` | Si el servicio está vivo y el modelo cargado |
 
 ```bash
-curl -X POST http://127.0.0.1:8000/estimar -H "Content-Type: application/json" \
+curl -X POST http://127.0.0.1:8000/api/estimar -H "Content-Type: application/json" \
      -d '{"tipo": "Apartamento", "ciudad": "Bogotá D.C", "lat": 4.676, "lon": -74.048, "area_m2": 80, "banos": 2}'
 ```
 ```json
@@ -154,7 +154,13 @@ respuesta lo **avisa**: la estimación se apoya en otras zonas y puede desviarse
 
 ## Página web
 
-La misma API sirve una página (carpeta [`web/`](web/)) en `http://127.0.0.1:8000`:
+La misma API sirve dos páginas (carpeta [`web/`](web/)):
+
+- `/` — **la página del proyecto**: qué es, el resultado frente a las reglas simples, cómo se hizo, qué pesa más en el
+  precio, tres casos reales de Bucaramanga que cambiaron el modelo, la precisión por rango de precio y los límites. Las
+  cifras se leen de `GET /api/modelo`: no hay números del modelo escritos a mano.
+- `/app/` — **la app** para estimar un precio:
+
 
 - Arranca mostrando el **precio de hoy**; un interruptor cambia al precio del modelo (2019–2020), y con él cambian
   todos los valores en pesos de la página.
@@ -167,11 +173,12 @@ La misma API sirve una página (carpeta [`web/`](web/)) en `http://127.0.0.1:800
 - **«Cómo se llegó a este precio»** cuenta en dos pasos la explicación de la API.
 - **«¿Y si fuera más grande o más pequeño?»**: al mover el área se recalcula al instante, y una curva muestra el precio
   para otras áreas en el mismo lugar. Sale en escalones, porque los árboles aprenden por tramos, y así se muestra.
-- **«¿Qué tan confiable es?»**: la comparación con las reglas simples, **qué pesa más en el precio** (importancia por
-  permutación del modelo actual, en palabras), la precisión por rango de precio, los límites y **cómo se hizo**, del
-  anuncio crudo al precio de hoy. Todo se lee de la API: la página no tiene cifras escritas a mano.
 
 HTML, CSS y JavaScript sin frameworks; la tipografía es Archivo (Google Fonts) y el mapa usa Leaflet.
+
+Todas las direcciones son relativas, así que el proyecto funciona igual en la raíz o bajo un prefijo detrás de un proxy
+(por ejemplo `/vivienda/`): basta arrancar con `uvicorn api.main:app --root-path /vivienda` para que la documentación
+de la API apunte bien.
 
 ## Próximamente
 
@@ -229,7 +236,7 @@ src/precio_vivienda/
   prediccion.py    estimador con validación de la entrada
   ajuste.py        precio de hoy con el índice de vivienda usada
 api/               la API con FastAPI
-web/               la página (HTML, CSS y JavaScript)
+web/               la página del proyecto; web/app/ la app (HTML, CSS y JavaScript)
 scripts/           bajar datos, limpiar y entrenar
 experimentos/      resultados de todo lo probado y comparación de modelos
 referencias/       el índice de precios de vivienda usada del Banco de la República

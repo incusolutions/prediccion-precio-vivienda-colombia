@@ -1,0 +1,47 @@
+/* La página del proyecto. Los colores, la letra y las cotas están en comun.css. Lo propio: el cajetín, el rótulo que
+   todo plano lleva en una esquina, aquí con la ficha del proyecto. */
+.hoja { max-width: 1040px; margin: 0 auto; padding: 56px 32px 48px; display: flex; flex-direction: column; gap: 56px; }
+
+/* ---------- portada: texto y cajetín ---------- */
+.portada { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; align-items: end; }
+.portada h1 { font-size: clamp(34px, 5vw, 58px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.02; }
+.bajada { font-size: 18px; color: var(--tinta-suave); max-width: 52ch; margin-top: 18px; }
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 28px; font-weight: 600; }
+.boton-grande { display: inline-block; padding: 14px 26px; border-radius: 3px; background: var(--tinta); color: var(--papel-alto);
+  font-weight: 700; font-stretch: 112%; font-size: 17px; text-decoration: none; }
+.boton-grande:hover { background: #2c3b47; }
+
+.cajetin { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 2px solid var(--tinta);
+  background: var(--papel-alto); }
+.celda { padding: 9px 12px; border-right: 1px solid var(--tinta); border-bottom: 1px solid var(--tinta); min-width: 0; }
+.celda.ancha { grid-column: 1 / -1; border-right: 0; }
+.cajetin dt { font-size: 12px; color: var(--tinta-suave); }
+.cajetin dd { margin: 2px 0 0; font-weight: 700; font-stretch: 112%; font-size: 15px; line-height: 1.3; }
+.cajetin .titulo-plano { font-size: 19px; font-stretch: 125%; }
+.cajetin > .celda:last-child, .cajetin > .celda:nth-last-child(2):not(.ancha) { border-bottom: 0; }
+.cajetin > .celda.der { border-right: 0; }
+
+/* ---------- bloques de lectura ---------- */
+.bloque { display: flex; flex-direction: column; gap: 14px; padding-top: 22px; border-top: 1px solid var(--tinta); }
+.bloque h2 { font-size: clamp(22px, 2.6vw, 28px); }
+.texto { max-width: 66ch; }
+.nota { font-size: 13.5px; color: var(--tinta-suave); max-width: 66ch; }
+.columnas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
+.columnas > div { display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------- los casos: qué pasó, qué se midió, qué se decidió ---------- */
+.caso { padding-top: 14px; border-top: 1px dashed var(--linea); display: flex; flex-direction: column; gap: 10px; }
+.caso h3 { font-size: 18px; }
+.caso-pasos { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.caso-pasos dt { font-size: 13px; font-weight: 700; color: var(--cota); margin-bottom: 4px; }
+.caso-pasos dd { margin: 0; font-size: 15px; }
+.caso-pasos > div:last-child dd { border-left: 3px solid var(--amarillo); padding-left: 10px; }
+
+.cierre { align-items: flex-start; border-top: 0; padding-top: 0; }
+
+@media (max-width: 860px) {
+  .hoja { padding: 32px 16px 40px; gap: 40px; }
+  .portada, .columnas { grid-template-columns: minmax(0, 1fr); }
+  .caso-pasos { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .metodo { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,12 +1,13 @@
 // Página del estimador. Todo el contenido (ciudades, comparación, límites) sale de la API; aquí no hay cifras escritas.
 "use strict";
 
-const API = "";                                        // misma dirección que la página (FastAPI sirve las dos cosas)
+// La API está en ../api respecto a esta página (…/vivienda/app/ → …/vivienda/api/): rutas RELATIVAS, para que todo
+// funcione igual en http://127.0.0.1:8000/app/ y detrás de nginx en ia.emiliodev.com/vivienda/app/.
+const API = "../api";
 const INICIO = { tipo: "Apartamento", ciudad: "Bogotá D.C", lat: 4.676, lon: -74.048, area: 80, banos: 2 };
 const PLURAL = { "Apartamento": "apartamentos", "Casa": "casas", "Oficina": "oficinas", "Local comercial": "locales" };
 const CON_ARTICULO = { "Apartamento": "los apartamentos", "Casa": "las casas", "Oficina": "las oficinas", "Local comercial": "los locales" };
 const NS = "http://www.w3.org/2000/svg";
-const REPO = "";                                       // la dirección del repositorio en GitHub, cuando esté publicado
 
 const estado = { ...INICIO, ciudades: [], curva: null, resultado: null, areaManual: false, hoy: true, banosComunes: {} };
 const $ = (id) => document.getElementById(id);
@@ -321,72 +322,12 @@ function dibujarCurva() {
   zona.addEventListener("pointerleave", () => { guia.setAttribute("visibility", "hidden"); rotulo.setAttribute("visibility", "hidden"); });
 }
 
-// ------------------------------------------------------------------------------------------- ¿qué tan confiable es?
-function mostrarModelo(m) {
-  const peor = Math.max(...m.comparacion.map((c) => c.error_pct_mediano));
-  $("comparacion").innerHTML = "";
-  for (const c of m.comparacion) {
-    const esModelo = c === m.comparacion[m.comparacion.length - 1];
-    const fila = document.createElement("div");
-    fila.className = "metodo" + (esModelo ? " modelo" : "");
-    fila.innerHTML = `<span class="nombre">${esModelo ? "Este modelo" : c.metodo}</span>`;
-    const s = svg(fila, "svg", { viewBox: "0 0 560 24" });
-    const largo = 8 + (c.error_pct_mediano / peor) * 300;
-    svg(s, "line", { x1: 4, y1: 12, x2: largo, y2: 12, stroke: esModelo ? "var(--amarillo)" : "var(--cota)", "stroke-width": esModelo ? 5 : 1.6 });
-    for (const xi of [4, largo]) svg(s, "line", { x1: xi, y1: 5, x2: xi, y2: 19, stroke: esModelo ? "var(--tinta)" : "var(--cota)", "stroke-width": 1.2 });
-    svg(s, "text", { x: largo + 10, y: 16.5, "font-size": 13, "font-weight": esModelo ? 700 : 400 },
-      `${numero(c.error_pct_mediano, 1)} % de error · ${numero(c.dentro_20_pct, 0)} % dentro del 20 %`.replace(" · ", ", "));
-    $("comparacion").appendChild(fila);
-  }
-  const nombres = { "<150M": "Menos de 150 millones", "150-250": "150 a 250 millones", "250-400": "250 a 400 millones",
-    "400-700": "400 a 700 millones", "700-1500": "700 a 1.500 millones", ">1500": "Más de 1.500 millones" };
-  $("por-rango").querySelector("tbody").innerHTML = Object.entries(m.error_por_rango_de_precio || {})
-    .map(([k, v]) => `<tr><td>${nombres[k] || k}</td><td>${numero(v, 1)} %</td></tr>`).join("");
-  $("limites").innerHTML = m.limites.map((l) => `<li>${l}</li>`).join("");
-  mostrarImportancia(m.importancia || []);
-  mostrarPasos(m);
-}
-
-function mostrarImportancia(lista) {
-  // en palabras y con la misma medida del resto de la página: cuántos puntos sube el error mediano al desordenar el dato
-  const ordenada = [...lista].sort((a, b) => b.aumento_error_pct_mediano - a.aumento_error_pct_mediano);
-  const mayor = Math.max(...ordenada.map((i) => i.aumento_error_pct_mediano), 1);
-  const palabra = (r) => (r >= 0.75 ? "muchísimo" : r >= 0.4 ? "mucho" : r >= 0.18 ? "bastante" : "algo");
-  $("importancia").innerHTML = "";
-  for (const i of ordenada) {
-    const r = i.aumento_error_pct_mediano / mayor, fila = document.createElement("div");
-    fila.className = "metodo";
-    fila.innerHTML = `<span class="nombre">${i.variable}</span>`;
-    const s = svg(fila, "svg", { viewBox: "0 0 560 24" });
-    const largo = 8 + r * 300;
-    svg(s, "line", { x1: 4, y1: 12, x2: largo, y2: 12, stroke: "var(--cota)", "stroke-width": 1.6 });
-    for (const xi of [4, largo]) svg(s, "line", { x1: xi, y1: 5, x2: xi, y2: 19, stroke: "var(--cota)", "stroke-width": 1.2 });
-    svg(s, "text", { x: largo + 10, y: 16.5, "font-size": 13 },
-      `${palabra(r)}: si se desordena, el error sube ${numero(i.aumento_error_pct_mediano, 1)} puntos`);
-    $("importancia").appendChild(fila);
-  }
-}
-
-function mostrarPasos(m) {
-  const e = m.embudo || [], a = m.ajuste, d = m.datos || {};
-  const reglas = m.comparacion.slice(0, -1).map((c) => c.error_pct_mediano);
-  const pasos = [];
-  if (e.length) pasos.push(`<b>${numero(e[0].filas)} anuncios</b> de Properati${a ? `, publicados de ${a.periodo_datos}` : ""}.`);
-  if (e.length) pasos.push(`<b>${numero(e[e.length - 1].filas)} ventas útiles</b> tras la limpieza: solo ventas en pesos de apartamentos, casas, oficinas y locales, sin áreas ni precios absurdos, sin anuncios repetidos y con coordenadas.`);
-  if (d.prueba) pasos.push(`Se apartaron <b>${numero(d.prueba)} ventas</b> para la prueba final. Con las otras ${numero(d.entrenamiento)} se compararon bosques aleatorios, boosting y otros modelos con validación cruzada. El modelo final <b>promedia un bosque aleatorio con un boosting que obedece la regla «más área y más baños nunca bajan el precio»</b>.`);
-  pasos.push(`En las ventas que nunca vio se equivoca un <b>${numero(m.prueba.error_pct_mediano, 1)} %</b> (error mediano), contra ${numero(Math.min(...reglas), 1)} % de la mejor regla simple.`);
-  if (m.cobertura_rango) pasos.push(`El rango que acompaña cada precio contiene el precio real <b>${numero(m.cobertura_rango * 100, 0)} % de las veces</b>.`);
-  if (a) pasos.push(`Los precios se llevan a ${a.fecha_indice_texto} con el índice de vivienda usada del Banco de la República (<b>+${numero(a.variacion_pct, 1)} %</b>).`);
-  $("pasos").innerHTML = pasos.map((p) => `<li>${p}</li>`).join("");
-  if (REPO) { $("repo").hidden = false; $("repo-enlace").href = REPO; }
-}
-
 // ------------------------------------------------------------------------------------------- arranque
 async function iniciar() {
   iniciarMapa();
   mostrarUbicacion();
   try {
-    const [o, m] = await Promise.all([pedir("/opciones"), pedir("/modelo")]);
+    const o = await pedir("/opciones");
     estado.ciudades = o.ciudades;
     estado.banosComunes = o.banos_comunes || {};
     $("area").min = o.area_m2.minima;
@@ -401,7 +342,6 @@ async function iniciar() {
       estimar(true);
     });
     opciones($("banos"), "banos", [1, 2, 3, 4, 5], estado.banos, (v) => { estado.banos = v; estimar(true); });
-    mostrarModelo(m);
     actualizarBanos();
   } catch (e) {
     mostrarError("No se pudo conectar con la API. ¿Está corriendo el servidor? " + e.message);

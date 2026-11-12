@@ -51,7 +51,7 @@ def cliente(tmp_path_factory):
 
 
 def test_estimar_devuelve_estimado_y_rango(cliente):
-    r = cliente.post("/estimar", json=BOGOTA)
+    r = cliente.post("/api/estimar", json=BOGOTA)
     assert r.status_code == 200
     d = r.json()
     assert 0 < d["rango"]["bajo"] < d["estimado"] < d["rango"]["alto"]
@@ -60,7 +60,7 @@ def test_estimar_devuelve_estimado_y_rango(cliente):
 
 
 def test_avisa_ciudad_con_pocos_datos_y_banos_faltantes(cliente):
-    d = cliente.post("/estimar", json={**BOGOTA, "ciudad": "Villa de Leyva", "banos": None}).json()
+    d = cliente.post("/api/estimar", json={**BOGOTA, "ciudad": "Villa de Leyva", "banos": None}).json()
     assert any("pocas ventas" in a for a in d["avisos"]) and any("baños" in a for a in d["avisos"])
 
 
@@ -70,30 +70,30 @@ def test_avisa_ciudad_con_pocos_datos_y_banos_faltantes(cliente):
     ({"lat": 40.7, "lon": -74.0}, "fuera de Colombia"),
 ])
 def test_rechaza_datos_que_el_modelo_no_conoce(cliente, cambio, mensaje):
-    r = cliente.post("/estimar", json={**BOGOTA, **cambio})
+    r = cliente.post("/api/estimar", json={**BOGOTA, **cambio})
     assert r.status_code == 422 and mensaje in r.json()["detail"]
 
 
 def test_errores_de_formato_en_espanol(cliente):
     sin_area = {k: v for k, v in BOGOTA.items() if k != "area_m2"}
-    r = cliente.post("/estimar", json={**sin_area, "lat": "norte"})
+    r = cliente.post("/api/estimar", json={**sin_area, "lat": "norte"})
     assert r.status_code == 422 and "area_m2" in r.json()["detail"] and "lat" in r.json()["detail"]
 
 
 def test_opciones_modelo_y_salud(cliente):
-    o = cliente.get("/opciones").json()
+    o = cliente.get("/api/opciones").json()
     assert "Apartamento" in o["tipos"] and o["ciudades"][0]["ciudad"] == "Bogotá D.C" and o["area_m2"]["minima"] == 15
-    m = cliente.get("/modelo").json()
+    m = cliente.get("/api/modelo").json()
     assert {"prueba", "comparacion", "limites"} <= set(m) and len(m["limites"]) >= 3
-    assert cliente.get("/salud").json() == {"estado": "ok", "modelo_cargado": True}
+    assert cliente.get("/api/salud").json() == {"estado": "ok", "modelo_cargado": True}
 
 
 def test_la_documentacion_existe(cliente):
-    assert cliente.get("/docs").status_code == 200
+    assert cliente.get("/api/docs").status_code == 200 and cliente.get("/api/openapi.json").status_code == 200
 
 
 def test_la_explicacion_va_de_la_regla_simple_al_modelo(cliente):
-    d = cliente.post("/estimar", json=BOGOTA).json()
+    d = cliente.post("/api/estimar", json=BOGOTA).json()
     e = d["explicacion"]
     assert e["nivel"] in {"zona", "ciudad", "tipo", "todo"} and e["ventas_referencia"] > 0
     assert abs(e["precio_referencia"] - e["precio_m2_referencia"] * BOGOTA["area_m2"]) <= BOGOTA["area_m2"]   # redondeo
@@ -101,48 +101,52 @@ def test_la_explicacion_va_de_la_regla_simple_al_modelo(cliente):
 
 
 def test_curva_de_precio_por_area(cliente):
-    puntos = cliente.post("/curva", json=BOGOTA).json()
+    puntos = cliente.post("/api/curva", json=BOGOTA).json()
     areas = [p["area_m2"] for p in puntos]
     assert areas == sorted(areas) and BOGOTA["area_m2"] in areas and len(puntos) >= 20
     assert 15 <= areas[0] and areas[-1] <= 1000
     assert all(p["bajo"] < p["estimado"] < p["alto"] for p in puntos)
-    assert cliente.post("/curva", json={**BOGOTA, "area_m2": 3}).status_code == 422
+    assert cliente.post("/api/curva", json={**BOGOTA, "area_m2": 3}).status_code == 422
 
 
-def test_la_pagina_web_se_sirve_en_la_raiz(cliente):
+def test_la_pagina_del_proyecto_y_la_app_se_sirven(cliente):
     r = cliente.get("/")
-    assert r.status_code == 200 and "¿Cuánto vale un inmueble en Colombia?" in r.text
-    assert cliente.get("/app.js").status_code == 200 and cliente.get("/estilos.css").status_code == 200
-    assert cliente.post("/estimar", json=BOGOTA).status_code == 200          # la API sigue funcionando con la página montada
+    assert r.status_code == 200 and "Probar la app" in r.text                # la página que explica el proyecto
+    assert cliente.get("/proyecto.js").status_code == 200 and cliente.get("/comun.css").status_code == 200
+    app = cliente.get("/app/")
+    assert app.status_code == 200 and "¿Cuánto vale un inmueble en Colombia?" in app.text
+    assert cliente.get("/app/app.js").status_code == 200 and cliente.get("/app/estilos.css").status_code == 200
+    assert cliente.get("/api/docs").status_code == 200
+    assert cliente.post("/api/estimar", json=BOGOTA).status_code == 200      # la API sigue funcionando con las páginas montadas
 
 
 def test_zona_da_el_area_tipica_de_cada_tipo(cliente):
-    z = cliente.get("/zona", params={"lat": 4.65, "lon": -74.07, "tipo": "Casa"}).json()
+    z = cliente.get("/api/zona", params={"lat": 4.65, "lon": -74.07, "tipo": "Casa"}).json()
     assert z["ventas_tipo"] >= 5 and 30 <= z["area_tipica"] <= 300 and z["radio_km"] == 1.5
-    assert cliente.get("/zona", params={"lat": 4.65, "lon": -74.07, "tipo": "Lote"}).status_code == 422
+    assert cliente.get("/api/zona", params={"lat": 4.65, "lon": -74.07, "tipo": "Lote"}).status_code == 422
 
 
 def test_avisa_cuando_hay_pocas_ventas_parecidas_cerca(cliente):
-    lejos = cliente.post("/estimar", json={**BOGOTA, "lat": 10.4, "lon": -75.5}).json()      # Cartagena: sin ventas en los datos de prueba
+    lejos = cliente.post("/api/estimar", json={**BOGOTA, "lat": 10.4, "lon": -75.5}).json()      # Cartagena: sin ventas en los datos de prueba
     assert lejos["zona"]["parecidas"] == 0 and any("no hay apartamentos de un tamaño parecido" in a for a in lejos["avisos"])
     assert any("1,5 km" in a for a in lejos["avisos"])
 
 
 def test_lo_que_hay_en_la_zona(cliente):
-    z = cliente.post("/estimar", json=BOGOTA).json()["zona"]
+    z = cliente.post("/api/estimar", json=BOGOTA).json()["zona"]
     assert z["area_parecida"] == [56, 104] and z["ventas_tipo"] >= z["parecidas"] >= 0
     assert z["precio_m2_tipico"] > 0 and {o["tipo"] for o in z["otros"]} == {"Casa", "Oficina", "Local comercial"}
 
 
 def test_envia_el_precio_del_modelo_y_el_de_hoy(cliente):
-    d = cliente.post("/estimar", json=BOGOTA).json()
+    d = cliente.post("/api/estimar", json=BOGOTA).json()
     assert abs(d["hoy"]["estimado"] - d["estimado"] * 1.5) <= 1 and abs(d["hoy"]["alto"] - d["rango"]["alto"] * 1.5) <= 1
     assert d["ajuste"]["fecha_indice_texto"] == "junio de 2026"
-    assert cliente.get("/modelo").json()["ajuste"]["factor"] == 1.5
+    assert cliente.get("/api/modelo").json()["ajuste"]["factor"] == 1.5
 
 
 def test_modelo_dice_que_pesa_mas_y_como_se_hizo(cliente):
-    m = cliente.get("/modelo").json()
+    m = cliente.get("/api/modelo").json()
     nombres = [i["variable"] for i in m["importancia"]]
     assert set(nombres) == {"Área", "Ubicación exacta", "Ciudad", "Baños", "Tipo de inmueble"}
     assert nombres[0] == "Área"                                   # en los datos inventados el precio sale sobre todo del área
@@ -151,9 +155,9 @@ def test_modelo_dice_que_pesa_mas_y_como_se_hizo(cliente):
 
 def test_avisa_combinacion_poco_comun_y_da_la_tabla_de_banos(cliente):
     # en los datos inventados los baños son ~área/60: 50 m² con 4 baños no existe
-    raro = cliente.post("/estimar", json={**BOGOTA, "area_m2": 50, "banos": 4}).json()
+    raro = cliente.post("/api/estimar", json={**BOGOTA, "area_m2": 50, "banos": 4}).json()
     assert raro["combinacion"]["ventas_pais"] < 30 and any("casi no hay" in a for a in raro["avisos"])
-    normal = cliente.post("/estimar", json={**BOGOTA, "area_m2": 120, "banos": 2}).json()
+    normal = cliente.post("/api/estimar", json={**BOGOTA, "area_m2": 120, "banos": 2}).json()
     assert not any("casi no hay" in a for a in normal["avisos"])
-    tabla = cliente.get("/opciones").json()["banos_comunes"]
+    tabla = cliente.get("/api/opciones").json()["banos_comunes"]
     assert "Apartamento" in tabla and all({"desde", "hasta", "maximo"} <= set(f) for f in tabla["Apartamento"])
