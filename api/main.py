@@ -34,6 +34,7 @@ from precio_vivienda.prediccion import Estimador                # noqa: E402
 
 CARO = 1_500_000_000                                             # por encima, el error mediano sube a ~24 %
 POCAS_PARECIDAS = 20                                             # menos ventas parecidas cerca: se avisa
+POCAS_COMBINACION = 30                                           # menos ventas en el país con ese tipo, área y baños: se avisa
 PLURAL = {"Apartamento": "apartamentos", "Casa": "casas", "Oficina": "oficinas", "Local comercial": "locales"}
 EJEMPLO = {"tipo": "Apartamento", "ciudad": "Bogotá D.C", "lat": 4.676, "lon": -74.048, "area_m2": 80, "banos": 2}
 LIMITES = ["Aprendió con precios de oferta (lo que pedía el vendedor) de anuncios de marzo de 2019 a marzo de 2020, no con "
@@ -118,12 +119,19 @@ class PrecioHoy(BaseModel):
     alto: int
 
 
+class Combinacion(BaseModel):
+    ventas_pais: int = Field(description="Ventas del mismo tipo, área parecida (±30 %) y los mismos baños en todo el país")
+    ventas_cerca: int = Field(description="Lo mismo a menos de 1,5 km")
+    maximo_comun: int | None = Field(default=None, description="Máximo de baños común para ese tipo y esa área")
+
+
 class Estimacion(BaseModel):
     estimado: int = Field(description="Precio estimado en pesos colombianos")
     rango: Rango
     explicacion: Explicacion | None = Field(default=None, description="De la regla simple al modelo")
     zona: Zona | None = Field(default=None, description="Cuántas ventas parecidas respaldan la estimación cerca")
     hoy: PrecioHoy | None = Field(default=None, description="El estimado y su rango llevados a la fecha del índice (ajuste general)")
+    combinacion: Combinacion | None = Field(default=None, description="Qué tan común es este tipo con esta área y estos baños")
     ajuste: Ajuste | None = Field(default=None, description="Cómo se llevó a precios de hoy")
     avisos: list[str] = Field(description="Por qué esta estimación puede ser menos segura (vacío si no hay nada que advertir)")
 
@@ -154,6 +162,13 @@ def estimar(inmueble: Inmueble):
         cuantas = "no hay" if zona["parecidas"] == 0 else f"hay solo {zona['parecidas']}"
         avisos.append(f"A menos de {str(zona['radio_km']).replace('.', ',')} km {cuantas} {PLURAL[inmueble.tipo]} de un tamaño parecido en los datos: "
                       f"la estimación se apoya en {PLURAL[inmueble.tipo]} de otras zonas y puede desviarse.")
+    combinacion = estado["estimador"].combinacion(inmueble.lat, inmueble.lon, inmueble.tipo, inmueble.area_m2, inmueble.banos)
+    if combinacion and (combinacion["ventas_pais"] < POCAS_COMBINACION
+                        or (combinacion["maximo_comun"] is not None and inmueble.banos > combinacion["maximo_comun"])):
+        miles = lambda n: f"{n:,.0f}".replace(",", ".")                     # 1.000 y no 1,000
+        avisos.append(f"En los datos casi no hay {PLURAL[inmueble.tipo]} de unos {miles(inmueble.area_m2)} m² con {inmueble.banos:g} baños "
+                      f"({miles(combinacion['ventas_pais'])} en el país, {miles(combinacion['ventas_cerca'])} cerca): "
+                      f"esta estimación es poco confiable.")
     if inmueble.banos is None:
         avisos.append("Sin el número de baños se usa el valor típico: la estimación es un poco menos precisa.")
     cobertura = estado["estimador"].rango.get("cobertura_en_prueba", 0.9)
@@ -163,7 +178,7 @@ def estimar(inmueble: Inmueble):
     a = estado["estimador"].ajuste
     hoy = PrecioHoy(estimado=round(r["estimado"] * a["factor"]), bajo=round(r["bajo"] * a["factor"]), alto=round(r["alto"] * a["factor"])) if a else None
     return Estimacion(estimado=round(r["estimado"]), avisos=avisos, explicacion=explicacion, zona=Zona(**zona) if zona else None,
-                      hoy=hoy, ajuste=Ajuste(**a) if a else None,
+                      hoy=hoy, ajuste=Ajuste(**a) if a else None, combinacion=Combinacion(**combinacion) if combinacion else None,
                       rango=Rango(bajo=round(r["bajo"]), alto=round(r["alto"]), confianza=round(cobertura, 3)))
 
 
@@ -198,7 +213,9 @@ def zona(lat: float, lon: float, tipo: str):
 
 @app.get("/opciones", summary="Tipos de inmueble, ciudades y área permitida")
 def opciones():
-    return {"tipos": C.TIPOS, "ciudades": estado["ciudades"], "area_m2": {"minima": C.M2_MIN, "maxima": C.M2_MAX}}
+    return {"tipos": C.TIPOS, "ciudades": estado["ciudades"], "area_m2": {"minima": C.M2_MIN, "maxima": C.M2_MAX},
+            "banos_comunes": {t: [{"desde": f["desde"], "hasta": f["hasta"], "maximo": f["maximo"]} for f in filas]
+                              for t, filas in (estado["estimador"].banos_comunes or {}).items()}}
 
 
 @app.get("/modelo", summary="Qué tan confiable es el modelo")

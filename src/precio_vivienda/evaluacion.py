@@ -105,3 +105,28 @@ def importancia(modelo, X, y, repeticiones=3, semilla=C.SEMILLA):
         filas.append({"variable": nombre, "columnas": columnas, "aumento_error_medio": float(np.mean(mae)),
                       "aumento_error_pct_mediano": float(np.mean(pct))})
     return sorted(filas, key=lambda f: -f["aumento_error_medio"])
+
+
+
+# ---------------------------------------------------------------------------------------------- baños comunes por área
+def banos_comunes(X):
+    """Por tipo y rango de área: cuántas ventas hay con cada número de baños y el máximo «común» (ver config)."""
+    X = X.assign(banda=pd.cut(X["surface_total"], C.BORDES_AREA, include_lowest=True))
+    tabla = {}
+    for tipo, t in X.groupby("property_type"):
+        filas = []
+        for banda, g in t.groupby("banda", observed=True):
+            n = g["bathrooms"].dropna().astype(int).value_counts().sort_index()
+            comunes = [int(b) for b, c in n.items() if c >= C.BANOS_MIN_VENTAS and c / n.sum() >= C.BANOS_MIN_PCT]
+            filas.append({"desde": float(banda.left), "hasta": float(banda.right), "ventas": int(n.sum()),
+                          "maximo": max(comunes) if comunes else None, "por_banos": {str(b): int(c) for b, c in n.items()}})
+        tabla[tipo] = filas
+    return tabla
+
+
+def maximo_banos(tabla, tipo, area):
+    """El máximo de baños común para ese tipo y esa área (None si no se sabe)."""
+    for f in tabla.get(tipo, []):
+        if f["desde"] <= area <= f["hasta"]:
+            return f["maximo"]
+    return None

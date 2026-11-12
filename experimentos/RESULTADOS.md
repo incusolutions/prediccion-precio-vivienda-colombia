@@ -129,6 +129,28 @@ Bucaramanga: el precio por m² de una zona con pocas ventas es ruidoso y el mode
 **No se adoptó.** En su lugar, la API **avisa** cuando hay menos de 20 ventas parecidas (mismo tipo, ±30 % de área) a
 menos de 1,5 km, y la página propone el área típica de cada tipo en la zona.
 
+## 11. ¿Responde con sentido a los baños y al área? (`coherencia_banos.py`)
+
+Probando la página en Bucaramanga (El Prado), un apartamento de 94 m² valía menos con 3 baños que con 2, aunque en los
+datos de la zona y del país más baños es más caro (cerca: 290 M con 2 baños, 320 M con 3). Se midió la **coherencia**
+en 3.000 ventas de validación: en qué % de los casos agregar un baño, o 10 m², baja el precio más de 5 %.
+
+| Variante | Error mediano | Un baño más baja >5 % | 10 m² más bajan >5 % |
+|---|---|---|---|
+| Bosque (el de entonces) | **15,25 %** | 9,0 % | 11,6 % |
+| Bosque sin «m² por baño» | 15,24 % | 7,1 % | 11,0 % |
+| Bosque suave (150 árboles, hoja 10) | 16,12 % | 3,5 % | 4,6 % |
+| Boosting con reglas (más área y baños nunca bajan) | 16,80 % | 0 % | 0 % |
+| Promedio 50 % bosque + 50 % boosting con reglas | 15,54 % | 0,8 % | 2,0 % |
+| **Promedio 30 % bosque + 70 % boosting con reglas** | **15,93 %** | **0,1 %** | **0,4 %** |
+
+**Se adoptó el promedio 30/70**: las incoherencias casi desaparecen a cambio de ~0,7 puntos de error (en la prueba:
+15,7 % contra 14,9 %). El 50/50 seguía bajando un 4 % en El Prado; el 30/70 ya no. Las reglas impiden que el precio
+**baje**, pero no que **suba demasiado**: un apartamento de 53 m² con 3 baños pasaba de 150 a 210 M, porque casi no
+existe en los datos (77 en el país, 1 en Bucaramanga, algunos con errores evidentes). Para esos casos, la página no deja
+elegir más baños de los comunes para el área (≥2 % y ≥20 ventas de ese tipo y rango) y la API avisa con cuántas ventas
+parecidas cuenta.
+
 ## Límites
 
 - Precios de **oferta** de 2019–2020, no de cierre ni actuales.

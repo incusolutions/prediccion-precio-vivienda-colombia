@@ -1,0 +1,8 @@
+,error_pct_mediano,dentro_20,baño_baja_mas_5pct,baño_baja_algo,efecto_mediano_baño,area_baja_mas_5pct,efecto_mediano_10m2
+"actual (bosque, hoja 3)",15.25,60.21,9.03,19.12,12.92,11.6,5.8
+bosque sin «m² por baño»,15.24,60.16,7.14,17.21,9.02,10.97,5.48
+"bosque suave (150 árboles, hoja 10)",16.12,58.54,3.52,12.86,12.74,4.63,5.55
+bosque suave sin «m² por baño»,16.12,58.47,2.62,9.84,9.18,3.87,5.2
+boosting con reglas (más área y baños nunca bajan),16.8,57.13,0.0,0.0,14.75,0.0,6.65
+promedio 50 % bosque + 50 % boosting con reglas,15.54,60.06,0.84,3.62,12.39,2.03,6.27
+promedio 30 % bosque + 70 % boosting con reglas,15.93,59.16,0.09,1.08,13.71,0.43,6.5

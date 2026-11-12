@@ -17,7 +17,7 @@ nunca vio:
 | Siempre el precio promedio | 72,0 % | 13,6 % | 370 millones |
 | Precio por m² típico de la ciudad y el tipo × m² | 23,6 % | 43,2 % | 184 millones |
 | Precio por m² típico de la zona (~1 km) y el tipo × m² | 19,1 % | 52,0 % | 158 millones |
-| **Este modelo** | **14,9 %** | **61,1 %** | **127 millones** |
+| **Este modelo** | **15,7 %** | **59,7 %** | **129 millones** |
 
 La regla por zona ya es buena; el modelo baja el error mediano **casi una cuarta parte**, porque combina la ubicación
 exacta, el área, los baños y el tipo, y aprende cómo se combinan en vez de aplicar un solo precio por m².
@@ -26,9 +26,9 @@ exacta, el área, los baños y el tipo, y aprende cómo se combinan en vez de ap
 
 | Inmueble | Modelo (2019–2020) | Rango (90 %) | Hoy (ajuste) |
 |---|---:|---:|---:|
-| Apartamento de 80 m² y 2 baños, norte de Bogotá | 601 millones | 353 a 1.006 millones | 941 millones |
-| El mismo apartamento, sur de Bogotá | 266 millones | 163 a 413 millones | 416 millones |
-| Casa de 200 m² y 3 baños, El Poblado (Medellín) | 637 millones | 374 a 1.067 millones | 997 millones |
+| Apartamento de 80 m² y 2 baños, norte de Bogotá | 537 millones | 318 a 890 millones | 840 millones |
+| El mismo apartamento, sur de Bogotá | 216 millones | 140 a 333 millones | 338 millones |
+| Casa de 200 m² y 3 baños, El Poblado (Medellín) | 617 millones | 366 a 1.023 millones | 966 millones |
 
 El modelo da precios de oferta de 2019–2020; la última columna los lleva a junio de 2026 con el IPVU (×1,5657).
 
@@ -69,11 +69,12 @@ Desordenando un dato a la vez en las ventas de prueba y midiendo cuánto sube el
 
 | Área | Ubicación exacta | Baños | Ciudad | Tipo |
 |---:|---:|---:|---:|---:|
-| +28,6 puntos | +16,5 | +6,9 | +5,7 | +2,9 |
+| +29,2 puntos | +15,9 | +5,6 | +4,3 | +2,9 |
 
 ### 3. Modelo
 
-Un **bosque aleatorio** (50 árboles) dentro de un `Pipeline` de scikit-learn: variables derivadas (coordenadas rotadas,
+El **promedio de un bosque aleatorio (50 árboles, 30 %) y un boosting con reglas de coherencia (70 %)**, cada uno
+dentro de un `Pipeline` de scikit-learn: variables derivadas (coordenadas rotadas,
 m² por baño), imputación, escalado y codificación de la ciudad, todo aprendido solo con los datos de entrenamiento.
 Aprende el **logaritmo del precio**: los precios van de 20 millones a 10.000 millones, y así el modelo minimiza errores en
 porcentaje y no descuida los inmuebles baratos.
@@ -82,13 +83,13 @@ porcentaje y no descuida los inmuebles baratos.
 
 A partir de cuánto se equivocó el modelo en validación cruzada (sin tocar la prueba) se calcula, para cada rango de
 precio, entre qué proporción del estimado suele caer el precio real. En la prueba, el rango contiene el precio real el
-**90,3 %** de las veces, y se cumple en todos los rangos de precio (de 89,8 % a 91,3 %).
+**90,4 %** de las veces.
 
 ## Precisión por rango de precio
 
 | Precio real | menos de 150 M | 150–250 M | 250–400 M | 400–700 M | 700–1.500 M | más de 1.500 M |
 |---|---:|---:|---:|---:|---:|---:|
-| Error mediano | 16,8 % | 13,1 % | 13,1 % | 14,7 % | 16,9 % | 24,3 % |
+| Error mediano | 17,3 % | 13,7 % | 14,1 % | 15,5 % | 19,0 % | 23,5 % |
 
 ## Decisiones y experimentos
 
@@ -98,7 +99,12 @@ Todo lo que se probó, con sus números, está en [`experimentos/RESULTADOS.md`]
 - **El bosque aleatorio le ganó al boosting**, incluso afinado; las variables derivadas mejoraron un 2 %.
 - **La mejora del afinado es real**: se repitió en 5 repartos distintos y mejoró en los 5.
 - **Quitar los inmuebles caros no ayuda** a los demás, así que no se quitó nada.
-- **Un modelo publicable**: el más preciso pesaba 1,2 GB; el elegido pesa **39 MB** y pierde 0,35 puntos de error.
+- **Un modelo publicable**: el más preciso pesaba 1,2 GB; un bosque de 50 árboles pesa **39 MB** y pierde 0,35 puntos.
+- **Coherente con los baños y el área**: probando la página en Bucaramanga, más baños a veces bajaba el precio. Medido,
+  pasaba en 9 de cada 100 casos (y con 10 m² más, en 12). El modelo final **promedia el bosque (30 %) con un boosting
+  que obedece la regla «más área y más baños nunca bajan el precio» (70 %)**: las incoherencias bajan a 1 de cada
+  1.000, a cambio de ~0,7 puntos de error. Además, la página no deja elegir más baños de los que son comunes para el
+  área (un apartamento de 53 m² con 3 baños casi no existe en los datos y ahí el modelo adivinaba).
 
 ## Límites
 
@@ -130,16 +136,16 @@ curl -X POST http://127.0.0.1:8000/estimar -H "Content-Type: application/json" \
      -d '{"tipo": "Apartamento", "ciudad": "Bogotá D.C", "lat": 4.676, "lon": -74.048, "area_m2": 80, "banos": 2}'
 ```
 ```json
-{"estimado": 601140038,
- "rango": {"bajo": 352748974, "alto": 1006308423, "confianza": 0.903},
+{"estimado": 536775456,
+ "rango": {"bajo": 318146813, "alto": 889920028, "confianza": 0.904},
  "explicacion": {"precio_m2_referencia": 6812232, "nivel": "zona", "referencia_de": "la zona (~1 km)",
-                 "ventas_referencia": 362, "precio_referencia": 544978582, "ajuste_modelo_pct": 10.3},
+                 "ventas_referencia": 362, "precio_referencia": 544978582, "ajuste_modelo_pct": -1.5},
  "avisos": []}
 ```
 
 **La explicación** parte de la regla simple (precio por m² típico de la zona y el tipo, con 362 ventas detrás) y dice
 cuánto la corrige el modelo. En el sur de Bogotá, por ejemplo, la zona no tiene ventas suficientes y la regla usa el
-promedio de toda la ciudad: el modelo, que ve la ubicación exacta, la corrige un 36 % hacia abajo.
+promedio de toda la ciudad: el modelo, que ve la ubicación exacta, la corrige un 48 % hacia abajo.
 
 Los datos inválidos (un tipo que no existe, un área fuera de 15–1.000 m², coordenadas fuera de Colombia) se rechazan
 con un mensaje en español. Y cuando a menos de 1,5 km hay menos de 20 ventas parecidas (mismo tipo, área ±30 %), la
@@ -160,7 +166,7 @@ La misma API sirve una página (carpeta [`web/`](web/)) en `http://127.0.0.1:800
   cuántas tienen un tamaño parecido (si son pocas, lo dice) y lo mismo de los otros tipos.
 - **«Cómo se llegó a este precio»** cuenta en dos pasos la explicación de la API.
 - **«¿Y si fuera más grande o más pequeño?»**: al mover el área se recalcula al instante, y una curva muestra el precio
-  para otras áreas en el mismo lugar. Sale en escalones, como aprende un bosque aleatorio, y así se muestra.
+  para otras áreas en el mismo lugar. Sale en escalones, porque los árboles aprenden por tramos, y así se muestra.
 - **«¿Qué tan confiable es?»**: la comparación con las reglas simples, **qué pesa más en el precio** (importancia por
   permutación del modelo actual, en palabras), la precisión por rango de precio, los límites y **cómo se hizo**, del
   anuncio crudo al precio de hoy. Todo se lee de la API: la página no tiene cifras escritas a mano.
@@ -183,7 +189,7 @@ python -m venv .venv
 .venv/bin/python scripts/bajar_datos.py    # ~540 MB de Kaggle; necesita un token (ver datos/README.md)
 .venv/bin/python scripts/limpiar.py        # 970.068 anuncios → 128.634 ventas
 .venv/bin/python scripts/entrenar.py       # entrena, mide y guarda modelos/precio_vivienda/ (~1 minuto)
-.venv/bin/python -m pytest                 # 48 pruebas
+.venv/bin/python -m pytest                 # 51 pruebas
 ```
 
 Para estimar desde Python:
@@ -193,7 +199,7 @@ from precio_vivienda.prediccion import Estimador
 
 Estimador().estimar({"property_type": "Apartamento", "l3": "Bogotá D.C", "lat": 4.676, "lon": -74.048,
                      "surface_total": 80, "bathrooms": 2})
-# [{'estimado': 601140037.9, 'bajo': 352748974.3, 'alto': 1006308423.5}]   (en pesos)
+# [{'estimado': 536775456.0, 'bajo': 318146813.0, 'alto': 889920028.0}]   (en pesos, 2019-2020)
 ```
 
 ## Estructura

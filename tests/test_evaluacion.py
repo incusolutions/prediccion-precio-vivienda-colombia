@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 
 from datos_prueba import ventas
-from precio_vivienda.evaluacion import (aplicar_rango, banda, importancia, metricas, promedio_por_zona, rango_desde_validacion,
+from precio_vivienda.evaluacion import (aplicar_rango, banda, banos_comunes, importancia, maximo_banos, metricas, promedio_por_zona, rango_desde_validacion,
                                         separar)
 from precio_vivienda.modelo import construir
 
@@ -46,3 +46,12 @@ def test_importancia_desordena_cada_dato_y_lo_ordena_de_mas_a_menos():
     aumentos = [p["aumento_error_medio"] for p in pesos]
     assert aumentos == sorted(aumentos, reverse=True) and pesos[0]["variable"] == "Área"
     assert next(p for p in pesos if p["variable"] == "Ubicación exacta")["columnas"] == ["lat", "lon"]   # juntas
+
+
+def test_banos_comunes_segun_el_area():
+    filas = [{"property_type": "Apartamento", "surface_total": 50.0, "bathrooms": b} for b in [1] * 40 + [2] * 60 + [3] * 1]
+    filas += [{"property_type": "Apartamento", "surface_total": 90.0, "bathrooms": b} for b in [2] * 50 + [3] * 30]
+    tabla = banos_comunes(pd.DataFrame(filas))
+    assert maximo_banos(tabla, "Apartamento", 53) == 2           # 3 baños: 1 de 101 ventas, no es común
+    assert maximo_banos(tabla, "Apartamento", 95) == 3
+    assert maximo_banos(tabla, "Casa", 95) is None                # tipo sin datos: no se sabe

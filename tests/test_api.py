@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sklearn.model_selection import cross_val_predict
 
 from datos_prueba import ventas
-from precio_vivienda.evaluacion import importancia, metricas, pliegues, rango_desde_validacion, separar
+from precio_vivienda.evaluacion import banos_comunes, importancia, metricas, pliegues, rango_desde_validacion, separar
 from precio_vivienda.modelo import construir
 from precio_vivienda.zonas import PrecioPorZona
 
@@ -36,7 +36,9 @@ def cliente(tmp_path_factory):
     tipos = ["Apartamento", "Casa", "Oficina", "Local comercial"]
     np.savez_compressed(carpeta / "vecindario.npz", lat=X_ent["lat"].to_numpy(np.float32), lon=X_ent["lon"].to_numpy(np.float32),
                         tipo=X_ent["property_type"].map(tipos.index).to_numpy(np.int8), area=X_ent["surface_total"].to_numpy(np.float32),
-                        ppm=(np.asarray(y_ent, float) / X_ent["surface_total"].to_numpy(float)).astype(np.float32))
+                        ppm=(np.asarray(y_ent, float) / X_ent["surface_total"].to_numpy(float)).astype(np.float32),
+                        banos=X_ent["bathrooms"].fillna(-1).to_numpy(np.int8))
+    (carpeta / "banos_comunes.json").write_text(json.dumps(banos_comunes(X_ent)), encoding="utf-8")
     (carpeta / "ficha.json").write_text(json.dumps(ficha), encoding="utf-8")
     (carpeta / "ciudades.json").write_text(json.dumps([{"ciudad": "Bogotá D.C", "ventas": 200, "lat": 4.65, "lon": -74.07}]),
                                            encoding="utf-8")
@@ -54,7 +56,7 @@ def test_estimar_devuelve_estimado_y_rango(cliente):
     d = r.json()
     assert 0 < d["rango"]["bajo"] < d["estimado"] < d["rango"]["alto"]
     assert d["rango"]["confianza"] == 0.9
-    assert not any("1.500 millones" in a or "pocas ventas de «" in a or "baños" in a for a in d["avisos"])
+    assert not any("1.500 millones" in a or "pocas ventas de «" in a or "Sin el número de baños" in a for a in d["avisos"])
 
 
 def test_avisa_ciudad_con_pocos_datos_y_banos_faltantes(cliente):
@@ -145,3 +147,13 @@ def test_modelo_dice_que_pesa_mas_y_como_se_hizo(cliente):
     assert set(nombres) == {"Área", "Ubicación exacta", "Ciudad", "Baños", "Tipo de inmueble"}
     assert nombres[0] == "Área"                                   # en los datos inventados el precio sale sobre todo del área
     assert [e["filas"] for e in m["embudo"]] == [1000, 600]
+
+
+def test_avisa_combinacion_poco_comun_y_da_la_tabla_de_banos(cliente):
+    # en los datos inventados los baños son ~área/60: 50 m² con 4 baños no existe
+    raro = cliente.post("/estimar", json={**BOGOTA, "area_m2": 50, "banos": 4}).json()
+    assert raro["combinacion"]["ventas_pais"] < 30 and any("casi no hay" in a for a in raro["avisos"])
+    normal = cliente.post("/estimar", json={**BOGOTA, "area_m2": 120, "banos": 2}).json()
+    assert not any("casi no hay" in a for a in normal["avisos"])
+    tabla = cliente.get("/opciones").json()["banos_comunes"]
+    assert "Apartamento" in tabla and all({"desde", "hasta", "maximo"} <= set(f) for f in tabla["Apartamento"])

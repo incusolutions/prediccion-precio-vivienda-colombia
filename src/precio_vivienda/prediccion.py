@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from . import config as C
-from .evaluacion import aplicar_rango
+from .evaluacion import aplicar_rango, maximo_banos
 from .modelo import ENTRADAS
 from .zonas import NIVELES, PrecioPorZona
 
@@ -46,6 +46,8 @@ class Estimador:
         self.zonas = PrecioPorZona.cargar(zonas) if zonas.exists() else None
         ajuste = carpeta / "ajuste.json"
         self.ajuste = json.loads(ajuste.read_text(encoding="utf-8")) if ajuste.exists() else None
+        banos = carpeta / "banos_comunes.json"
+        self.banos_comunes = json.loads(banos.read_text(encoding="utf-8")) if banos.exists() else None
         vecindario = carpeta / "vecindario.npz"
         self.vecinos = dict(np.load(vecindario)) if vecindario.exists() else None
 
@@ -102,3 +104,14 @@ class Estimador:
                 "area_parecida": [round(area * 0.7), round(area * 1.3)] if area else None,
                 "area_tipica": r["area_tipica"], "precio_m2_tipico": r["precio_m2_tipico"],
                 "otros": [resumen(i)[1] for i in range(len(C.TIPOS)) if C.TIPOS[i] != tipo]}
+
+    def combinacion(self, lat, lon, tipo, area, banos, radio_km=1.5):
+        """¿Qué tan común es este tipo con esta área y estos baños? Ventas del mismo tipo, área parecida (±30 %) y el mismo
+        número de baños, en el país y cerca; y el máximo de baños común para esa área (ver evaluacion.banos_comunes)."""
+        if self.vecinos is None or "banos" not in self.vecinos or tipo not in C.TIPOS or banos is None:
+            return None
+        v = self.vecinos
+        igual = (v["tipo"] == C.TIPOS.index(tipo)) & (v["area"] >= area * 0.7) & (v["area"] <= area * 1.3) & (v["banos"] == int(banos))
+        km = np.hypot(v["lat"] - lat, (v["lon"] - lon) * np.cos(np.radians(lat))) * 111
+        maximo = maximo_banos(self.banos_comunes, tipo, area) if self.banos_comunes else None
+        return {"ventas_pais": int(igual.sum()), "ventas_cerca": int((igual & (km < radio_km)).sum()), "maximo_comun": maximo}

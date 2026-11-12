@@ -6,7 +6,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegresso
 
 from datos_prueba import ventas
 from precio_vivienda.evaluacion import separar
-from precio_vivienda.modelo import ENTRADAS, construir
+from precio_vivienda.modelo import ENTRADAS, construir, construir_final
 from precio_vivienda.variables import agregar
 
 
@@ -63,3 +63,18 @@ def test_acepta_otro_regresor_para_los_experimentos(regresor):
     modelo = construir(regresor=regresor).fit(X_ent, y_ent)
     assert modelo.regressor_.named_steps["modelo"].__class__ is regresor.__class__
     assert (modelo.predict(X_prueba) > 0).all()
+
+
+def test_el_modelo_final_es_coherente_con_los_banos_y_el_area():
+    """El boosting con reglas nunca baja el precio al agregar baños o área; el promedio casi nunca baja más de 5 %."""
+    X_ent, X_prueba, y_ent, _ = separar(ventas(800))
+    final = construir_final().fit(X_ent, y_ent)
+    reglas = final.named_estimators_["boosting_con_reglas"]
+    base = X_prueba.assign(bathrooms=2.0)
+    for m in (reglas, final):
+        mas_banos = m.predict(base.assign(bathrooms=3.0)) / m.predict(base) - 1
+        mas_area = m.predict(base.assign(surface_total=base["surface_total"] + 10)) / m.predict(base) - 1
+        if m is reglas:                                              # con las reglas: nunca baja, ni un poco
+            assert (mas_banos < -1e-9).mean() == 0 and (mas_area < -1e-9).mean() == 0
+        else:                                                        # el promedio: casi nunca baja más de 5 %
+            assert (mas_banos < -0.05).mean() <= 0.05 and (mas_area < -0.05).mean() <= 0.05

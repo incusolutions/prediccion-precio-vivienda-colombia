@@ -8,7 +8,7 @@ const CON_ARTICULO = { "Apartamento": "los apartamentos", "Casa": "las casas", "
 const NS = "http://www.w3.org/2000/svg";
 const REPO = "";                                       // la dirección del repositorio en GitHub, cuando esté publicado
 
-const estado = { ...INICIO, ciudades: [], curva: null, resultado: null, areaManual: false, hoy: true };
+const estado = { ...INICIO, ciudades: [], curva: null, resultado: null, areaManual: false, hoy: true, banosComunes: {} };
 const $ = (id) => document.getElementById(id);
 
 // ------------------------------------------------------------------------------------------- formatos
@@ -83,6 +83,32 @@ async function proponerArea() {
     nota.hidden = true;
   }
 }
+// Baños según el área: más de los que son comunes para ese tipo y tamaño casi no aparece en los datos, y ahí el modelo
+// adivina (un apartamento de 53 m² con 3 baños llegaba a valer el doble). Esos botones se desactivan.
+function maximoBanos() {
+  const fila = (estado.banosComunes[estado.tipo] || []).find((f) => f.desde <= estado.area && estado.area <= f.hasta);
+  return fila && fila.maximo ? fila.maximo : null;
+}
+function actualizarBanos() {
+  const maximo = maximoBanos(), nota = $("nota-banos");
+  document.querySelectorAll("#banos input").forEach((i) => {
+    const bloqueado = maximo !== null && Number(i.value) > maximo;
+    i.disabled = bloqueado;
+    i.parentElement.title = bloqueado ? `En los datos casi no hay ${PLURAL[estado.tipo]} de ${numero(estado.area)} m² con ${i.value} baños` : "";
+  });
+  if (maximo !== null && estado.banos > maximo) {
+    nota.textContent = `Se bajó a ${maximo} ${maximo === 1 ? "baño" : "baños"}: ${CON_ARTICULO[estado.tipo]} de ${numero(estado.area)} m² casi nunca tienen más en los datos, y con más el modelo no tendría en qué apoyarse.`;
+    nota.hidden = false;
+    estado.banos = maximo;
+    document.querySelectorAll("#banos input").forEach((i) => { i.checked = Number(i.value) === maximo; });
+  } else if (maximo !== null && maximo < 5) {
+    nota.textContent = `Para ${CON_ARTICULO[estado.tipo]} de ${numero(estado.area)} m², los datos tienen hasta ${maximo} ${maximo === 1 ? "baño" : "baños"}.`;
+    nota.hidden = false;
+  } else {
+    nota.hidden = true;
+  }
+}
+
 function areaEscritaAMano() { estado.areaManual = true; $("nota-area").hidden = true; }
 
 // ------------------------------------------------------------------------------------------- mapa
@@ -102,7 +128,7 @@ function iniciarMapa() {
     const cercana = ciudadCercana(estado.lat, estado.lon);
     if (cercana) { estado.ciudad = cercana; $("ciudad").value = cercana; }
     mostrarUbicacion();
-    if (!estado.areaManual) await proponerArea();
+    if (!estado.areaManual) { await proponerArea(); actualizarBanos(); }
     estimar(true);
   });
 }
@@ -347,7 +373,7 @@ function mostrarPasos(m) {
   const pasos = [];
   if (e.length) pasos.push(`<b>${numero(e[0].filas)} anuncios</b> de Properati${a ? `, publicados de ${a.periodo_datos}` : ""}.`);
   if (e.length) pasos.push(`<b>${numero(e[e.length - 1].filas)} ventas útiles</b> tras la limpieza: solo ventas en pesos de apartamentos, casas, oficinas y locales, sin áreas ni precios absurdos, sin anuncios repetidos y con coordenadas.`);
-  if (d.prueba) pasos.push(`Se apartaron <b>${numero(d.prueba)} ventas</b> para la prueba final. Con las otras ${numero(d.entrenamiento)} se compararon bosques aleatorios, boosting y otros modelos con validación cruzada; ganó un <b>bosque aleatorio</b>.`);
+  if (d.prueba) pasos.push(`Se apartaron <b>${numero(d.prueba)} ventas</b> para la prueba final. Con las otras ${numero(d.entrenamiento)} se compararon bosques aleatorios, boosting y otros modelos con validación cruzada. El modelo final <b>promedia un bosque aleatorio con un boosting que obedece la regla «más área y más baños nunca bajan el precio»</b>.`);
   pasos.push(`En las ventas que nunca vio se equivoca un <b>${numero(m.prueba.error_pct_mediano, 1)} %</b> (error mediano), contra ${numero(Math.min(...reglas), 1)} % de la mejor regla simple.`);
   if (m.cobertura_rango) pasos.push(`El rango que acompaña cada precio contiene el precio real <b>${numero(m.cobertura_rango * 100, 0)} % de las veces</b>.`);
   if (a) pasos.push(`Los precios se llevan a ${a.fecha_indice_texto} con el índice de vivienda usada del Banco de la República (<b>+${numero(a.variacion_pct, 1)} %</b>).`);
@@ -362,6 +388,7 @@ async function iniciar() {
   try {
     const [o, m] = await Promise.all([pedir("/opciones"), pedir("/modelo")]);
     estado.ciudades = o.ciudades;
+    estado.banosComunes = o.banos_comunes || {};
     $("area").min = o.area_m2.minima;
     $("area").max = o.area_m2.maxima;
     $("ciudad").innerHTML = o.ciudades.map((c) => `<option value="${c.ciudad}">${c.ciudad}</option>`).join("");
@@ -370,10 +397,12 @@ async function iniciar() {
       estado.tipo = v;
       estado.areaManual = false;                                     // al cambiar el tipo, se propone su área típica
       await proponerArea();
+      actualizarBanos();
       estimar(true);
     });
     opciones($("banos"), "banos", [1, 2, 3, 4, 5], estado.banos, (v) => { estado.banos = v; estimar(true); });
     mostrarModelo(m);
+    actualizarBanos();
   } catch (e) {
     mostrarError("No se pudo conectar con la API. ¿Está corriendo el servidor? " + e.message);
     return;
@@ -384,7 +413,7 @@ async function iniciar() {
     marca.setLatLng([c.lat, c.lon]);
     mapa.flyTo([c.lat, c.lon], 13, { duration: 0.8 });
     mostrarUbicacion();
-    if (!estado.areaManual) await proponerArea();
+    if (!estado.areaManual) { await proponerArea(); actualizarBanos(); }
     estimar(true);
   });
   document.querySelectorAll(".epoca button").forEach((b) => b.addEventListener("click", () => {
@@ -397,6 +426,7 @@ async function iniciar() {
     const area = Number($("area").value);
     if (!(area >= 15 && area <= 1000)) { mostrarError("El área debe estar entre 15 y 1.000 m²."); return; }
     estado.area = area;
+    actualizarBanos();
     estimar(true);
   });
   $("area").addEventListener("input", areaEscritaAMano);
@@ -406,7 +436,10 @@ async function iniciar() {
     estado.area = Number($("area-rango").value);
     $("area").value = estado.area;
     $("area-valor").textContent = `${numero(estado.area)} m²`;
+    const antes = estado.banos;
+    actualizarBanos();
     clearTimeout(espera);
+    if (estado.banos !== antes) { espera = setTimeout(() => estimar(true), 120); return; }   // cambió los baños: otra curva
     espera = setTimeout(() => estimar(false), 120);                 // la curva ya está: solo se recalcula el punto
   });
   estimar(true);

@@ -28,3 +28,10 @@ PRUEBA = 0.25                                                    # se aparta al 
 PLIEGUES = 5
 MIN_FRECUENCIA = 50                                              # ciudades con menos anuncios se agrupan en «otras»
 ARBOLES, HOJA = 50, 3                                            # el modelo liviano (41 MB): ver experimentos/RESULTADOS.md
+PESO_BOSQUE = 0.3                                                # modelo final: 30 % bosque + 70 % boosting con reglas (experimento 11)
+
+# ---------------------------------------------------------------------------------------------- baños según el área
+# Un número de baños es «común» para un tipo y un rango de área si tiene al menos el 2 % y 20 de esas ventas.
+# Más que eso casi no aparece en los datos: la página no lo permite y la API avisa.
+BORDES_AREA = [15, 40, 60, 80, 100, 130, 170, 250, 400, 1000]
+BANOS_MIN_PCT, BANOS_MIN_VENTAS = 0.02, 20
