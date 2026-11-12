@@ -1,0 +1,15 @@
+# Datos: se bajan con scripts/bajar_datos.py (el original pesa ~540 MB; los datos son de Properati, ver datos/README.md)
+datos/*
+!datos/README.md
+
+# Modelos entrenados: se generan con scripts/entrenar.py
+modelos/
+*.joblib
+
+# Python y sistema
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.DS_Store
+.ipynb_checkpoints/

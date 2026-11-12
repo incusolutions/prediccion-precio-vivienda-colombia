@@ -1,0 +1,9 @@
+# Versiones con las que se entrenó y verificó el modelo (Python 3.13)
+pandas==3.1.1
+numpy==2.5.4
+scikit-learn==1.9.1
+joblib==1.6.0
+kagglehub==1.0.3
+
+# Pruebas
+pytest
