@@ -151,6 +151,27 @@ existe en los datos (77 en el país, 1 en Bucaramanga, algunos con errores evide
 elegir más baños de los comunes para el área (≥2 % y ≥20 ventas de ese tipo y rango) y la API avisa con cuántas ventas
 parecidas cuenta.
 
+## 12. ¿Cuántas ventas cerca hacen falta para dar un precio? (`error_por_ventas_cerca.py`)
+
+Probando la app en Yondó (Antioquia), el modelo daba unos 300 millones de hoy por un apartamento de 80 m². En los 970.068
+anuncios no hay ninguno de Yondó, y a menos de 5 km del punto no hay ninguna venta: la más cercana está en Barrancabermeja, al
+otro lado del río, y el modelo daba el precio de Barranca. Se midió el error en la prueba según cuántas ventas de
+entrenamiento del mismo tipo hay a menos de 1,5 km (lo mismo que ve la app):
+
+| Ventas del mismo tipo a 1,5 km | Error mediano | Dentro del 20 % | Parte de la prueba |
+|---|---|---|---|
+| 0 | **31,9 %** | 34 % | 0,6 % |
+| 1–4 | 25,4 % | 42 % | 1,3 % |
+| 5–9 | 25,0 % | 44 % | 1,3 % |
+| 10–19 | 20,0 % | 50 % | 2,5 % |
+| 20–49 | 20,0 % | 50 % | 5,5 % |
+| 50–99 | 17,9 % | 55 % | 8,6 % |
+| 100 o más | 15,0 % | 62 % | 80,1 % |
+
+Sin ninguna venta cerca el error se duplica; con la venta más cercana a más de 3 km, el error mediano es de 33–36 %.
+**Se adoptó:** sin ninguna venta del mismo tipo a 1,5 km la API no da precio (error 422, `sin_ventas_cerca`) y la app
+deshabilita el botón con un mensaje; con 1 a 9, da el precio con un aviso de que el error típico sube a ~25 %.
+
 ## Límites
 
 - Precios de **oferta** de 2019–2020, no de cierre ni actuales.

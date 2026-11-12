@@ -38,6 +38,9 @@ select, input[type="number"] {
 }
 .boton:hover { background: #2c3b47; }
 .boton[disabled] { opacity: .6; cursor: progress; }
+.resultado.sin-precio > :not(.precio) { display: none; }       /* sin ventas cerca: solo el 0 */
+.boton.bloqueado[disabled] { opacity: .35; cursor: not-allowed; }
+.sin-datos { font-size: 15px; line-height: 1.45; padding: 12px 14px; background: #f2b70524; border-left: 3px solid var(--amarillo); }
 .error { color: var(--error); font-size: 15px; border-left: 3px solid var(--error); padding-left: 10px; }
 
 /* ---------- resultado ---------- */

@@ -27,7 +27,12 @@ const porM2 = (pesos) => `${numero((pesos * escala()) / 1e6, 1)} millones por m�
 async function pedir(ruta, cuerpo) {
   const r = await fetch(API + ruta, cuerpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) } : {});
   const datos = await r.json();
-  if (!r.ok) throw new Error(datos.detail || "La API respondió con un error.");
+  if (!r.ok) {
+    const d = datos.detail;
+    const error = new Error(typeof d === "string" ? d : (d && d.mensaje) || "La API respondió con un error.");
+    error.codigo = d && d.codigo;                              // «sin_ventas_cerca»: no hay datos para dar precio aquí
+    throw error;
+  }
   return datos;
 }
 const inmueble = () => ({ tipo: estado.tipo, ciudad: estado.ciudad, lat: estado.lat, lon: estado.lon, area_m2: estado.area, banos: estado.banos });
@@ -144,9 +149,24 @@ function ciudadCercana(lat, lon) {
 }
 
 // ------------------------------------------------------------------------------------------- resultado
+// Sin ventas del mismo tipo cerca la API no da precio: se dice por qué, se esconde el resultado anterior y el botón queda
+// deshabilitado hasta que cambie el lugar o el tipo (cada cambio vuelve a preguntar).
+function sinDatos(texto) {
+  $("sin-datos").hidden = !texto;
+  $("sin-datos").textContent = texto || "";
+  $("estimar").classList.toggle("bloqueado", !!texto);
+  $("resultado").classList.toggle("sin-precio", !!texto);
+  if (texto) {                                                 // el precio queda en 0 y no se muestra nada más del resultado anterior
+    estado.resultado = null; estado.curva = null;
+    $("resultado").hidden = false;
+    $("precio").innerHTML = "0<small>millones de pesos: sin ventas cerca, no se puede estimar</small>";
+  }
+}
+
 async function estimar(conCurva) {
   mostrarError("");
   $("estimar").disabled = true;
+  let bloqueado = false;
   try {
     const peticiones = [pedir("/estimar", inmueble())];
     if (conCurva) peticiones.push(pedir("/curva", inmueble()));
@@ -156,10 +176,12 @@ async function estimar(conCurva) {
     mostrarResultado(r);
     ajustarDeslizador();
     dibujarCurva();
+    sinDatos("");
   } catch (e) {
-    mostrarError(e.message);
+    if (e.codigo === "sin_ventas_cerca") { bloqueado = true; sinDatos(e.message); }
+    else mostrarError(e.message);
   } finally {
-    $("estimar").disabled = false;
+    $("estimar").disabled = bloqueado;
   }
 }
 

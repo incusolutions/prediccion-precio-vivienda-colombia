@@ -126,10 +126,34 @@ def test_zona_da_el_area_tipica_de_cada_tipo(cliente):
     assert cliente.get("/api/zona", params={"lat": 4.65, "lon": -74.07, "tipo": "Lote"}).status_code == 422
 
 
-def test_avisa_cuando_hay_pocas_ventas_parecidas_cerca(cliente):
-    lejos = cliente.post("/api/estimar", json={**BOGOTA, "lat": 10.4, "lon": -75.5}).json()      # Cartagena: sin ventas en los datos de prueba
-    assert lejos["zona"]["parecidas"] == 0 and any("no hay apartamentos de un tamaño parecido" in a for a in lejos["avisos"])
-    assert any("1,5 km" in a for a in lejos["avisos"])
+def test_no_da_precio_sin_ventas_del_mismo_tipo_cerca(cliente):
+    lejos = {**BOGOTA, "lat": 10.4, "lon": -75.5}                    # Cartagena: sin ventas en los datos de prueba
+    for ruta in ("/api/estimar", "/api/curva"):
+        r = cliente.post(ruta, json=lejos)
+        assert r.status_code == 422
+        d = r.json()["detail"]
+        assert d["codigo"] == "sin_ventas_cerca" and "no hay ventas de apartamentos a menos de 1,5 km" in d["mensaje"].lower()
+
+
+def test_avisa_fuerte_con_pocas_ventas_del_mismo_tipo_cerca(cliente, monkeypatch):
+    from api.main import estado
+    real = estado["estimador"].vecindario
+    def pocas(*args, **kw):
+        z = real(*args, **kw)
+        return {**z, "ventas_tipo": 3, "parecidas": 1}
+    monkeypatch.setattr(estado["estimador"], "vecindario", pocas)
+    d = cliente.post("/api/estimar", json=BOGOTA).json()
+    assert any("solo 3 ventas de apartamentos" in a and "25 %" in a for a in d["avisos"])
+    assert not any("de un tamaño parecido" in a for a in d["avisos"])    # el aviso fuerte reemplaza al de tamaño
+
+
+def test_avisa_cuando_hay_pocas_ventas_parecidas_cerca(cliente, monkeypatch):
+    from api.main import estado
+    real = estado["estimador"].vecindario
+    monkeypatch.setattr(estado["estimador"], "vecindario", lambda *a, **k: {**real(*a, **k), "ventas_tipo": 50, "parecidas": 4})
+    d = cliente.post("/api/estimar", json=BOGOTA).json()             # bastantes ventas cerca, pero pocas de un tamaño parecido
+    assert any("hay solo 4 apartamentos de un tamaño parecido" in a and "1,5 km" in a for a in d["avisos"])
+    assert not any("25 %" in a for a in d["avisos"])
 
 
 def test_lo_que_hay_en_la_zona(cliente):

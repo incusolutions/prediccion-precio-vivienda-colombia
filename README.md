@@ -124,7 +124,7 @@ Una API con FastAPI que carga el modelo una vez y responde en milisegundos:
 
 | Ruta | Qué hace |
 |---|---|
-| `POST /api/estimar` | Los 6 datos del inmueble → estimado, rango (90 %), **explicación** y avisos cuando la estimación es menos segura |
+| `POST /api/estimar` | Los 6 datos del inmueble → estimado, rango (90 %), **explicación** y avisos cuando la estimación es menos segura. Si no hay ninguna venta del mismo tipo a menos de 1,5 km, responde 422 (`sin_ventas_cerca`): ahí el error se duplica (experimento 12) |
 | `POST /api/curva` | El estimado para áreas de un tercio a tres veces la del inmueble, en el mismo lugar: «¿y si fuera más grande?» |
 | `GET /api/zona` | Lo que hay a menos de 1,5 km: ventas de cada tipo, área y precio por m² típicos (la página propone el área con esto) |
 | `GET /api/opciones` | Tipos de inmueble, las 64 ciudades con suficientes ventas (con su centro, para el mapa) y el área permitida |

@@ -5,7 +5,7 @@
     http://127.0.0.1:8000/docs   la documentación interactiva de la API
 
 Rutas:
-    POST /estimar    los 6 datos del inmueble → estimado, rango (90 %), explicación y avisos
+    POST /estimar    los 6 datos del inmueble → estimado, rango (90 %), explicación y avisos (422 si no hay ventas cerca)
     POST /curva      el estimado para varias áreas en el mismo lugar («¿y si fuera más grande?»)
     GET  /zona       área típica y número de ventas de un tipo cerca de un punto (para proponer el área en la página)
     GET  /opciones   tipos de inmueble, ciudades con suficientes datos (con su centro) y área permitida
@@ -34,6 +34,9 @@ from precio_vivienda.prediccion import Estimador                # noqa: E402
 
 CARO = 1_500_000_000                                             # por encima, el error mediano sube a ~24 %
 POCAS_PARECIDAS = 20                                             # menos ventas parecidas cerca: se avisa
+MIN_VENTAS_CERCA = 1                                             # con menos ventas del mismo tipo a 1,5 km no se da precio
+POCAS_VENTAS_CERCA = 10                                          # con menos, se avisa que el error típico sube a ~25 %
+# (experimento 12: sin ninguna venta del mismo tipo cerca el error mediano se duplica, 32 % contra 15 %; con 1 a 9, ~25 %)
 POCAS_COMBINACION = 30                                           # menos ventas en el país con ese tipo, área y baños: se avisa
 PLURAL = {"Apartamento": "apartamentos", "Casa": "casas", "Oficina": "oficinas", "Local comercial": "locales"}
 EJEMPLO = {"tipo": "Apartamento", "ciudad": "Bogotá D.C", "lat": 4.676, "lon": -74.048, "area_m2": 80, "banos": 2}
@@ -144,22 +147,41 @@ async def datos_invalidos(_request: Request, error: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": f"Datos inválidos o faltantes en: {campos}"})
 
 
+def exigir_ventas_cerca(inmueble):
+    """Lo que hay en la zona, o un error 422 si no hay ninguna venta del mismo tipo a menos de 1,5 km: ahí el modelo no tiene
+    con qué comparar, copia otra zona (otro municipio, a veces) y se equivoca el doble, así que no se da precio."""
+    if inmueble.tipo not in PLURAL:
+        return None                                              # la validación normal se encarga del tipo inválido
+    z = estado["estimador"].vecindario(inmueble.lat, inmueble.lon, inmueble.tipo, inmueble.area_m2)
+    if z is not None and z["ventas_tipo"] < MIN_VENTAS_CERCA:
+        raise HTTPException(status_code=422, detail={
+            "codigo": "sin_ventas_cerca",
+            "mensaje": f"No hay ventas de {PLURAL[inmueble.tipo]} a menos de {str(z['radio_km']).replace('.', ',')} km en los datos: aquí el "
+                       f"modelo no tiene con qué comparar y se equivoca el doble de lo normal, así que no da un precio. "
+                       f"Pruebe otro punto o otro tipo de inmueble."})
+    return z
+
+
 # ---------------------------------------------------------------------------------------------- rutas
 @app.post("/api/estimar", response_model=Estimacion, summary="Estimar el precio de un inmueble")
 def estimar(inmueble: Inmueble):
     entrada = {"property_type": inmueble.tipo, "l3": inmueble.ciudad, "lat": inmueble.lat, "lon": inmueble.lon,
                "surface_total": inmueble.area_m2, "bathrooms": inmueble.banos}
     try:
-        r = estado["estimador"].estimar(entrada)[0]
+        r = estado["estimador"].estimar(entrada)[0]                # primero se validan los datos (tipo, área, Colombia)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
+    zona = exigir_ventas_cerca(inmueble)
     avisos = []
     if r["estimado"] > CARO:
         avisos.append("En inmuebles de más de 1.500 millones el modelo se equivoca más (error mediano ~24 %).")
     if inmueble.ciudad not in {c["ciudad"] for c in estado["ciudades"]}:
         avisos.append(f"Hay pocas ventas de «{inmueble.ciudad}» en los datos: la estimación se apoya sobre todo en las coordenadas.")
-    zona = estado["estimador"].vecindario(inmueble.lat, inmueble.lon, inmueble.tipo, inmueble.area_m2)
-    if zona and zona["parecidas"] is not None and zona["parecidas"] < POCAS_PARECIDAS:
+    if zona and zona["ventas_tipo"] < POCAS_VENTAS_CERCA:
+        n = zona["ventas_tipo"]
+        avisos.append(f"Cerca hay {'una sola venta' if n == 1 else f'solo {n} ventas'} de {PLURAL[inmueble.tipo]} en los datos: "
+                      f"en zonas así, la mitad de las estimaciones se equivoca más de un 25 %.")
+    elif zona and zona["parecidas"] is not None and zona["parecidas"] < POCAS_PARECIDAS:
         cuantas = "no hay" if zona["parecidas"] == 0 else f"hay solo {zona['parecidas']}"
         avisos.append(f"A menos de {str(zona['radio_km']).replace('.', ',')} km {cuantas} {PLURAL[inmueble.tipo]} de un tamaño parecido en los datos: "
                       f"la estimación se apoya en {PLURAL[inmueble.tipo]} de otras zonas y puede desviarse.")
@@ -197,9 +219,10 @@ def curva(inmueble: Inmueble):
     entrada = {"property_type": inmueble.tipo, "l3": inmueble.ciudad, "lat": inmueble.lat, "lon": inmueble.lon,
                "surface_total": inmueble.area_m2, "bathrooms": inmueble.banos}
     try:
-        puntos = estado["estimador"].curva(entrada)
+        puntos = estado["estimador"].curva(entrada)                # primero se validan los datos
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
+    exigir_ventas_cerca(inmueble)
     return [PuntoCurva(area_m2=p["area_m2"], estimado=round(p["estimado"]), bajo=round(p["bajo"]), alto=round(p["alto"])) for p in puntos]
 
 
@@ -242,4 +265,13 @@ def salud():
 
 
 # La página web (web/) en la raíz. Va al final: las rutas de la API, definidas antes, tienen prioridad.
-app.mount("/", StaticFiles(directory=Path(__file__).resolve().parents[1] / "web", html=True), name="web")
+class PaginasSinCacheVieja(StaticFiles):
+    """La web son pocos archivos pequeños: que el navegador pregunte siempre si cambiaron (ETag) y nunca muestre un CSS viejo."""
+
+    def file_response(self, *args, **kwargs):
+        r = super().file_response(*args, **kwargs)
+        r.headers["Cache-Control"] = "no-cache"
+        return r
+
+
+app.mount("/", PaginasSinCacheVieja(directory=Path(__file__).resolve().parents[1] / "web", html=True), name="web")
