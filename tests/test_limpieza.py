@@ -7,7 +7,7 @@ from precio_vivienda.limpieza import limpiar
 
 BUENO = {"operation_type": "Venta", "currency": "COP", "property_type": "Apartamento", "price": 300_000_000,
          "surface_total": 80.0, "lat": 4.65, "lon": -74.05, "l3": "Bogotá D.C", "l4": "Chapinero",
-         "rooms": 3.0, "bedrooms": 2.0, "bathrooms": 2.0}
+         "rooms": 3.0, "bedrooms": 2.0, "bathrooms": 2.0, "start_date": "2019-10-15"}
 
 
 def anuncios(*cambios):

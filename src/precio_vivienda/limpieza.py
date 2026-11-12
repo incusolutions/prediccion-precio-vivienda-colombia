@@ -11,7 +11,7 @@ import pandas as pd
 from . import config as C
 
 COLUMNAS_ORIGINALES = ["operation_type", "currency", "property_type", "price", "surface_total", "lat", "lon",
-                       "l3", "l4", "rooms", "bedrooms", "bathrooms"]
+                       "l3", "l4", "rooms", "bedrooms", "bathrooms", "start_date"]
 
 
 def leer_original(ruta=C.ORIGINAL):

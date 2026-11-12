@@ -6,6 +6,7 @@ DATOS = RAIZ / "datos"
 ORIGINAL = DATOS / "co_properties.csv"               # anuncios de Colombia de Properati (Kaggle), sin modificar
 LIMPIOS = DATOS / "ventas_limpias.csv"
 MODELO = RAIZ / "modelos" / "precio_vivienda"
+IPVU = RAIZ / "referencias" / "ipvu_banrep.csv"                 # índice de precios de vivienda usada (Banco de la República)
 
 DATASET_KAGGLE = "rmjacobsen/property-listings-for-5-south-american-countries"
 SEMILLA = 42
@@ -16,7 +17,8 @@ TIPOS = ["Apartamento", "Casa", "Oficina", "Local comercial"]   # «Otro» es un
 M2_MIN, M2_MAX = 15, 1_000                                       # menos de 15: errores; más de 1.000: casi todo casas que miden el lote
 PRECIO_MIN, PRECIO_MAX = 20_000_000, 10_000_000_000              # pesos
 CLAVE_REPETIDOS = ["lat", "lon", "price", "surface_total"]       # mismo lugar, precio y área = el mismo inmueble anunciado otra vez
-COLUMNAS_LIMPIAS = ["property_type", "l3", "l4", "lat", "lon", "surface_total", "rooms", "bedrooms", "bathrooms", "price"]
+COLUMNAS_LIMPIAS = ["property_type", "l3", "l4", "lat", "lon", "surface_total", "rooms", "bedrooms", "bathrooms", "price",
+                    "start_date"]                                 # fecha de publicación: no la usa el modelo, sí el ajuste a hoy
 
 # ---------------------------------------------------------------------------------------------- modelo
 OBJETIVO = "price"
