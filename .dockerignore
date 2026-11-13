@@ -1,0 +1,26 @@
+# Lo que Docker NO debe enviar al construir la imagen.
+# La API solo necesita api/, src/, web/ y modelos/precio_vivienda/.
+
+# Control de versiones y entornos
+.git
+.gitignore
+.venv
+
+# Datos de entrenamiento (~550 MB): la API no los lee, el modelo ya trae su resumen (vecindario.npz)
+datos
+
+# Trabajo de desarrollo: no se usa al servir
+notebooks
+experimentos
+diseno
+referencias
+scripts
+tests
+
+# Modelos viejos (79 MB): solo se sirve el vigente, modelos/precio_vivienda
+modelos/versiones
+
+# Archivos que genera el sistema
+**/__pycache__
+.pytest_cache
+.DS_Store

@@ -1,0 +1,9 @@
+# Solo lo que necesita la API para funcionar (la imagen de Docker usa este archivo).
+# Mismas versiones con las que se entrenó el modelo: un modelo guardado con joblib puede fallar o dar otros
+# resultados si scikit-learn o pandas cambian de versión. Para entrenar y probar se usa requirements.txt.
+pandas==3.1.1
+numpy==2.5.4
+scikit-learn==1.9.1
+joblib==1.6.0
+fastapi==0.162.5
+uvicorn==0.54.0
